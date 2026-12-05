@@ -33,6 +33,14 @@ RAFT-EXCHANGE-DATA/
 # AI session tooling
 .claude/
 
+# Archify 作图中间产物（候选 JSON 与校验回执），只保留最终 HTML
+/.archify/
+learn/**/校验回执/
+learn/**/*.finalize.json
+learn/**/*.finalize-summary.json
+learn/**/*.delivery.json
+learn/**/*.browser-check.json
+
 # SDD/规划文档 + proptest 回归种子——不纳入版本控制
 /docs/
 proptest-regressions/
