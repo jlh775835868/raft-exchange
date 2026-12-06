@@ -1,0 +1,241 @@
+<!DOCTYPE html>
+<html lang="zh-CN" data-theme="light">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<meta name="color-scheme" content="light dark">
+<title>第 7 课 · 并发三道闸与两条分片</title>
+<link rel="stylesheet" href="../assets/course.css">
+<script>
+(function () {
+  try {
+    var p = new URLSearchParams(location.search).get('theme');
+    var t = p === 'light' || p === 'dark' ? p : localStorage.getItem('course-theme');
+    if (t !== 'light' && t !== 'dark') {
+      t = window.matchMedia('(prefers-color-scheme: light)').matches ? 'light' : 'dark';
+    }
+    document.documentElement.setAttribute('data-theme', t);
+  } catch (_) {}
+})();
+</script>
+</head>
+<body>
+<div class="page">
+
+<header class="lesson-head">
+  <p class="lesson-kicker">第 7 课 / 共 8 课 · 设计与取舍</p>
+  <h1>并发三道闸与两条分片</h1>
+  <p class="lesson-standfirst">订单簿这条链从头到尾没有加锁，不是因为运气好，而是因为并发在到达链表之前就被逐层消掉了。这一课讲清三道闸，以及这套做法的真实代价。</p>
+  <p class="lesson-meta">
+    <span>约 25 分钟</span>
+    <span>前置：第 4、5 课</span>
+    <span>产出：能解释「为什么不必加锁」与「代价在哪」</span>
+  </p>
+</header>
+
+<h2>一、先说结论：不是锁得好，是冲突没发生</h2>
+
+<pre><code>同一时刻可能有大量买单涌向同一个交易对。
+但订单簿这条链<span class="hit">从头到尾没有加锁</span>。
+
+不是同步写得好，是<span class="hit">冲突在到达链表之前就不存在了</span>。</code></pre>
+
+<p>这是一个和大多数 Java 并发经验相反的结论。你熟悉的做法是「共享状态 + 锁 / CAS / 无锁队列」。这里换了一条路：<strong>通过结构设计让并发根本不需要被处理</strong>。</p>
+
+<h2>二、三道闸，每道都在压缩并发范围</h2>
+
+<pre><code>① 定序        原始并发请求 → 全序序列
+       ↓
+② 环形队列     全序序列 → 发布顺序 = 处理顺序
+       ↓
+③ 分片+单线程  谁处理 → 一本订单簿永远只有一个线程
+       ↓
+   写订单簿时，根本不存在竞态</code></pre>
+
+<h3>第一道：定序（Raft Log）</h3>
+
+<p>所有写请求先过 Raft Log，由 Leader 排定先后。这一步之后，原本真正并发的请求变成了一份<strong>全序序列</strong>，所有副本看到的顺序完全一致。</p>
+
+<blockquote>
+<p><strong>这是整套方案的根基。没有它，后面两道的顺序都不成立。</strong></p>
+</blockquote>
+
+<h3>第二道：环形队列（Disruptor）</h3>
+
+<p>定序后的命令进入 Disruptor 环形队列。多个生产者可以并发写入，但<strong>序号分配是原子的，发布顺序即处理顺序</strong>。</p>
+
+<p>所以到达第三道时，命令已经是一个「有序流」，而不是「一堆乱序请求」。</p>
+
+<h3>第三道：分片 + 单线程</h3>
+
+<p>到这里才真正决定「谁处理」：</p>
+
+<pre><code>一本订单簿 = 一个交易对（BTC/USDT 与 ETH/USDT 是两本）
+每本只归<span class="hit">一个 ME worker</span> 所有
+这个线程按队列顺序逐条处理
+
+→ 同一本订单簿上永远不会有第二个线程</code></pre>
+
+<div class="keypoint">
+<p><strong>同步的边界就是订单簿对象本身。</strong></p>
+<p>订单簿这个对象里的全部可变状态——买卖两侧的价格索引 ART 树、orderId 索引 ART 树、那条贯穿全体位的双向链表、两个链头指针——都是生产用订单簿实现同一个实例的的成员字段，天然分不开给不同线程访问。对象归一个 worker 独占，它们就必然由同一个线程修改。</p>
+
+<p><strong>反过来说</strong>：如果把这些结构拆到不同线程，每次下单都要跨线程加锁同步，反而更慢。绑死在同一个对象里，是从结构上杜绝了这种可能。</p>
+</div>
+
+<h2>三、一个容易被误解的细节：不是「分发」</h2>
+
+<p>配置了 N 个分片就有 N 个线程，但<strong>每个线程都收到全部命令</strong>，各自按掩码过滤：</p>
+
+<pre><code>线程0：命令1(跳过) 命令2(跳过) 命令3(symbol=5,处理) 命令4(跳过) ...
+线程1：命令1(处理) 命令2(跳过) 命令3(跳过)        命令4(跳过) ...
+线程2：命令1(跳过) 命令2(处理) 命令3(跳过)        命令4(处理) ...
+
+不是「把命令分发给不同线程」，
+而是<span class="hit">每个线程都看到全量，只改自己那部分</span>。</code></pre>
+
+<p>后果是：命令不需要分发，也没有队列竞争，只是各线程各自跳过。<strong>这是一个很反直觉但很省事的结构</strong>——Disruptor 的多播（multicast）特性正好支持它。</p>
+
+<div class="sidenote">
+<strong>ME 线程总数是固定配置的</strong>（<code>matchingEnginesNum</code>），不随交易对数量增长。几个线程分担全部订单簿，每本订单簿固定绑定其中一个。线程是共享资源池，订单簿是被分摊的。
+</div>
+
+<h2>四、100 个买单同时到达会发生什么</h2>
+
+<pre><code>100 个买 BTC/USDT 的请求几乎同时到达：
+
+1. Raft 把它们排成  1, 2, 3 ... 100
+2. 环形队列按此顺序发布
+3. BTC/USDT 的 symbolId 算出它属于分片 2
+4. 只有分片 2 的线程处理，<span class="hit">严格按 1→100 的顺序</span>
+5. 每条进来时读当前卖盘链头部，消费前缀，改链
+
+第 4 步的顺序由前两道保证，第三道不需要任何同步手段。</code></pre>
+
+<h2>五、两条分片路由互不对齐</h2>
+
+<pre><code>撮合按交易对分片：  (symbol &amp; shardMask) == shardId    // MatchingEngineRouter.symbolForThisHandler
+风控按用户分片：    (uid    &amp; shardMask) == shardId    // RiskEngine.uidForThisHandler
+
+两者的掩码都要求是 2 的幂</code></pre>
+
+<p>严格说，这两个门管的是<strong>撮合</strong>与<strong>资金/仓位类命令</strong>；ME 里还有一些命令（如 <code>RESET_FEE</code>、二进制数据命令）不过交易对门。但就「撮合这件事由哪个线程做」而言，上面的 symbol 门就是全部。</p>
+
+<div class="keypoint">
+<p><strong>这两条路由不对齐，是整条链路里最重要的一条结构事实。</strong></p>
+<p>一个主动方和它的被动方很可能落在<strong>不同风控分片</strong>上，但它们的订单簿在<strong>同一个撮合分片</strong>上。</p>
+<p>这就是为什么撮合结果必须以<strong>事件</strong>形式交给 R2（第 6 课），而不能在 ME 里直接把账改掉——ME 根本不知道被动方的账户归谁管。</p>
+</div>
+
+<h2>六、代价：这套方案换掉了什么</h2>
+
+<div class="table-wrap">
+<table>
+<thead><tr><th>代价</th><th>具体表现</th><th>缓解方式</th></tr></thead>
+<tbody>
+<tr><td><strong>分片内部完全串行</strong></td><td>一个热门交易对的所有请求由<strong>一个线程</strong>处理，性能上限单核；热点币种会是瓶颈</td><td>按交易对分片，热点只能靠优化单核性能，不能靠加线程</td></tr>
+<tr><td><strong>分片之间互不干扰</strong></td><td>不同交易对完全并行</td><td>扩容靠增加分片数，而不是优化锁——这是优势面</td></tr>
+<tr><td><strong>跨分片一致性靠结算层补</strong></td><td>撮合按交易对分、风控按用户分，两者不对齐</td><td>撮合结果必须以事件交给结算层按用户认领</td></tr>
+</tbody>
+</table>
+</div>
+
+<blockquote>
+<p>「热门交易对撞单核上限」不是一个可以靠工程优化绕过去的限制，它是<strong>选择的直接后果</strong>。为什么还要选它？因为金融场景里，正确性和可预测的低延迟比峰值吞吐重要——一个偶尔算错的交易所，比一个慢一点的交易所危险得多。</p>
+</blockquote>
+
+<h2>七、为什么订单簿不能被拆开</h2>
+
+<pre><code>买盘链和卖盘链<span class="hit">不会</span>被拆到不同 worker。
+
+因为撮合需要同时访问两边：
+  - 读对手方链头（判断能否成交）
+  - 改自己那侧（挂单时插入）
+拆开就要跨线程同步，反而更慢。
+
+所以分片粒度是<span class="hit">整本订单簿</span>，不是单条链。</code></pre>
+
+<h2>八、和 LMAX 的关系</h2>
+
+<p>这套结构不是本项目原创，它来自 <a href="https://martinfowler.com/articles/lmax.html" target="_blank" rel="noopener">LMAX 的单线程业务处理器</a>：</p>
+
+<div class="table-wrap">
+<table>
+<thead><tr><th></th><th>LMAX</th><th>本仓库</th></tr></thead>
+<tbody>
+<tr><td>定序</td><td>Leader 的输入 disruptor</td><td>Raft Log（多副本共识）</td></tr>
+<tr><td>执行</td><td>单线程 Business Logic Processor</td><td>ME 单线程 / 每订单簿</td></tr>
+<tr><td>持久化</td><td>Journaler 落盘 + 快照</td><td>Raft Log + 快照</td></tr>
+<tr><td>复制</td><td>Replicator 广播</td><td>Raft 复制</td></tr>
+<tr><td>关键洞察</td><td colspan="2">都是「用结构消掉并发」，而不是「用锁管理并发」</td></tr>
+</tbody>
+</table>
+</div>
+
+<p>LMAX 的原始论证比本仓库更完整，值得读：它解释了为什么队列在多核时代反而是瓶颈（缓存失效、锁引起上下文切换、破坏 single-writer 原则），以及 Disruptor 怎么用环形数组 + 序号屏障绕开这些。</p>
+
+<div class="quiz-set">
+  <h3>自测 · 并发与分片</h3>
+
+  <div class="quiz" data-answer="C">
+    <p class="quiz-q">订单簿不加锁也能安全并发处理，最根本的原因是？</p>
+    <ul class="quiz-options">
+      <li data-opt="A" data-why="恰恰相反，订单簿里没有任何同步原语；这正是它能在热路径上跑得快的原因。"><span class="opt-mark">A</span><span>因为它内部使用了高效的无锁队列做同步</span></li>
+      <li data-opt="B" data-why="CAS 确实出现在环形队列里，但订单簿本身不用；而且 CAS 仍是「处理并发」，不是「消掉并发」。"><span class="opt-mark">B</span><span>因为所有写操作都用了 CAS 循环来保证原子</span></li>
+      <li data-opt="C" data-why="对。定序把并发变成序列，分片让一本订单簿只归一个线程，于是冲突在结构上不可能发生。"><span class="opt-mark">C</span><span>因为并发在到达订单簿之前就被逐层消除干净</span></li>
+      <li data-opt="D" data-why="对象池解决的是内存分配与 GC，与线程安全无关。"><span class="opt-mark">D</span><span>因为对象池避免了对象共享带来的线程争用</span></li>
+    </ul>
+    <div class="quiz-feedback"><span class="verdict"></span><span class="why"></span></div>
+  </div>
+
+  <div class="quiz" data-answer="A">
+    <p class="quiz-q">配置多个 ME 分片时，命令是怎么到达各分片线程的？</p>
+    <ul class="quiz-options">
+      <li data-opt="A" data-why="对。每个线程都收到全部命令，各自按分片掩码过滤、只处理自己那部分；所以不存在分发和队列竞争。"><span class="opt-mark">A</span><span>每个线程收到全部命令，各自按掩码过滤处理</span></li>
+      <li data-opt="B" data-why="如果是分发，就需要一个分发者，也就重新引入了竞争；实际是广播+过滤。"><span class="opt-mark">B</span><span>由一个分发线程把命令逐条投递给对应分片</span></li>
+      <li data-opt="C" data-why="各分片的槽位顺序必须一致，否则无法保证同一订单簿的处理顺序。"><span class="opt-mark">C</span><span>按 symbol 的哈希值写入各个分片自己的队列</span></li>
+      <li data-opt="D" data-why="没有 leader 分片；分片是平权的，各自过滤。"><span class="opt-mark">D</span><span>由主分片处理后再把结果同步给其余分片</span></li>
+    </ul>
+    <div class="quiz-feedback"><span class="verdict"></span><span class="why"></span></div>
+  </div>
+
+  <div class="quiz" data-answer="D">
+    <p class="quiz-q">这套并发方案的代价，最重要的一条是什么？</p>
+    <ul class="quiz-options">
+      <li data-opt="A" data-why="内存分配由对象池控制，与并发方案无关。"><span class="opt-mark">A</span><span>需要为每本订单簿分配大量额外的内存</span></li>
+      <li data-opt="B" data-why="相反，不同交易对之间是完全并行、互不干扰的。"><span class="opt-mark">B</span><span>不同交易对之间会因为锁竞争而互相干扰</span></li>
+      <li data-opt="C" data-why="定序确实增加了跨网络往返，但那是共识层的固有成本，不是这套并发结构的主要代价。"><span class="opt-mark">C</span><span>每一次下单都需要跨网络同步导致延迟升高</span></li>
+      <li data-opt="D" data-why="对。一本订单簿只归一个线程，所以单个热门交易对的性能上限就是单核，加线程也帮不上。"><span class="opt-mark">D</span><span>单个热门交易对的性能上限被限制在单核</span></li>
+    </ul>
+    <div class="quiz-feedback"><span class="verdict"></span><span class="why"></span></div>
+  </div>
+
+  <div class="quiz-progress"></div>
+</div>
+
+<h2>九、一手材料</h2>
+
+<div class="primary-source">
+<a href="../../../learn/撮合/03-实现细节/03-候选集.md#6-并发怎么处理">原文：<code>learn/撮合/03-实现细节/03-候选集.md</code> 第 6 节</a> —— 三道闸、ME 真实结构、代价，都在这一节。<br>
+必读的外部一手材料：<a href="https://martinfowler.com/articles/lmax.html" target="_blank" rel="noopener">The LMAX Architecture</a> —— 尤其「Queues and their lack of mechanical sympathy」那一节，它解释了为什么「加队列」在现代多核 CPU 上反而更慢。这是理解本课的最好入口。
+</div>
+
+<ul class="diagram-links">
+  <li><a href="../../../learn/撮合/03-实现细节/撮合-并发处理.html" target="_blank" rel="noopener"><span class="d-title">撮合-并发处理</span></a><span class="d-desc">三道闸如何把并发逐层消掉。本课的可视版。</span></li>
+  <li><a href="../../../learn/撮合/01-整体概览/撮合-流水线架构.html" target="_blank" rel="noopener"><span class="d-title">撮合-流水线架构</span></a><span class="d-desc">四段处理器、两条分片路由的完整装配关系。</span></li>
+</ul>
+
+<div class="ask-teacher">
+<strong>这一课适合讨论「如果我换一个场景，这套结构还成立吗」。</strong>比如「如果交易对只有几十个，8 个 ME 分片是不是浪费」「能不能按币种而不是交易对分片」——这类问题最能检验是否真的理解了分片维度的选择依据。
+</div>
+
+<nav class="lesson-nav">
+  <a href="./0006-事件链与结算.html"><span class="nav-label">上一课</span>事件链与结算</a>
+  <a href="./0008-综合自测与代码导航.html" class="next"><span class="nav-label">下一课</span>综合自测与代码导航</a>
+</nav>
+
+</div>
+<script src="../assets/quiz.js"></script>
+<script src="../assets/course.js"></script>
+</body>
+</html>

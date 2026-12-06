@@ -1,0 +1,351 @@
+<!DOCTYPE html>
+<html lang="zh-CN" data-theme="light">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<meta name="color-scheme" content="light dark">
+<title>第 3 课 · 撮合是纯函数：四层边界</title>
+<link rel="stylesheet" href="../assets/course.css">
+<script>
+(function () {
+  try {
+    var p = new URLSearchParams(location.search).get('theme');
+    var t = p === 'light' || p === 'dark' ? p : localStorage.getItem('course-theme');
+    if (t !== 'light' && t !== 'dark') {
+      t = window.matchMedia('(prefers-color-scheme: light)').matches ? 'light' : 'dark';
+    }
+    document.documentElement.setAttribute('data-theme', t);
+  } catch (_) {}
+})();
+</script>
+</head>
+<body>
+<div class="page">
+
+<header class="lesson-head">
+  <p class="lesson-kicker">第 3 课 / 共 8 课 · 设计与取舍</p>
+  <h1>撮合是纯函数：四层边界</h1>
+  <p class="lesson-standfirst">把撮合从交易系统里剥出来，单独回答一个问题：它到底需要知道什么、又必须承诺什么。这一课给你一把尺子，用来判断任何一个新需求该落在哪一层。</p>
+  <p class="lesson-meta">
+    <span>约 25 分钟</span>
+    <span>前置：第 1、2 课</span>
+    <span>产出：能对任意需求判断它属于哪一层、会破哪条不变量</span>
+  </p>
+</header>
+
+<h2>一、为什么值得做这个抽象</h2>
+
+<p>很多交易系统把撮合和风控、结算揉在一起写。揉起来短期很省事，长期会付三笔账：</p>
+
+<div class="table-wrap">
+<table>
+<thead><tr><th>症状</th><th>根源</th></tr></thead>
+<tbody>
+<tr><td>换一个宿主就要重构一遍：现货一套、合约一套、期权再抄一套</td><td>撮合核心没有被隔离出可替换的边界</td></tr>
+<tr><td>想测撮合算法，必须先起账户、风控、共识</td><td>撮合依赖了外部状态，不能单独构造输入</td></tr>
+<tr><td>为了快把结算塞进撮合循环，于是撮合不再可复现</td><td>读写外部状态让确定性消失了</td></tr>
+</tbody>
+</table>
+</div>
+
+<p>把撮合抽象出来，就是把这三笔账一次性还清。<strong>代价</strong>也很明确：多一层间接，跨层调用要多传一些字段。这个代价是值得的，后面的课会不断看到它换回了什么。</p>
+
+<h2>二、本质：三行公式</h2>
+
+<pre><code>match : (Book, Command) → (Book', Events)</code></pre>
+
+<p>就这一条。展开说：</p>
+
+<div class="table-wrap">
+<table>
+<thead><tr><th>要素</th><th>含义</th></tr></thead>
+<tbody>
+<tr><td><code>Book</code></td><td>某个交易对的订单簿状态，<strong>零外部依赖</strong></td></tr>
+<tr><td><code>Command</code></td><td>一个<strong>已定序、已准入</strong>的意图</td></tr>
+<tr><td><code>Book'</code></td><td>新状态，由 <code>Book</code> 和 <code>Command</code> <strong>完全决定</strong></td></tr>
+<tr><td><code>Events</code></td><td>发生了什么的事实列表，<strong>只描述过去，不表达意图</strong></td></tr>
+</tbody>
+</table>
+</div>
+
+<h3>「纯」的四个约束，缺一不可</h3>
+
+<div class="ref-grid">
+  <div class="ref-card">
+    <h4>① 不读时钟</h4>
+    <p>所有时间来自 <code>Command.timestamp</code>。本仓库里订单簿确实一次都没调过 <code>System.nanoTime()</code>。</p>
+  </div>
+  <div class="ref-card">
+    <h4>② 不读外部状态</h4>
+    <p>不查余额、不查仓位、不查行情。查任何一样，抽象就开始漏水。</p>
+  </div>
+  <div class="ref-card">
+    <h4>③ 不写外部状态</h4>
+    <p>不扣款、不发网络包、不写盘。输出只有事件。</p>
+  </div>
+  <div class="ref-card">
+    <h4>④ 确定性</h4>
+    <p>同一 <code>(Book, Command)</code> 必得同一 <code>(Book', Events)</code>。<strong>这条是根</strong>，前三条都是它的子集。</p>
+  </div>
+</div>
+
+<div class="keypoint">
+<p>为什么第 4 条是根？因为只要读了任何外部可变状态，确定性就没了——两次调用可能拿到不同的值。所以「不读时钟、不读外部状态」不是风格要求，是<strong>为了保住第 4 条</strong>。</p>
+</div>
+
+<h3>确定性为什么是刚需</h3>
+
+<p>第 1 课已经埋过伏笔：Raft 把命令排成全序日志，所有副本照着重放。只要有任何非确定来源（时钟、随机、哈希序、外部查询），副本之间就会分叉。<strong>这不是性能问题，是正确性问题。</strong></p>
+
+<h2>三、边界：撮合知道什么、不知道什么</h2>
+
+<h3>必须在边界内（必须知道）</h3>
+
+<ul>
+<li>这个交易对的规则：最小价格变动、最小数量变动、手续费率、买卖双方各用什么币种</li>
+<li>当前订单簿：每个价位的量、每个价位里订单的排队顺序</li>
+<li>这条意图：方向、价格、数量、类型、幂等 ID、时间戳</li>
+</ul>
+
+<h3>必须在边界外（必须不知道）</h3>
+
+<div class="table-wrap">
+<table>
+<thead><tr><th>不知道的事</th><th>为什么不能知道</th></tr></thead>
+<tbody>
+<tr><td>下单人有没有钱</td><td>知道了就必须持有账户状态，就再也不能被独立重放，抽象立刻崩塌</td></tr>
+<tr><td>成交后钱怎么划</td><td>那是记账层；而且现货与合约的划法完全不同，撮合不该被迫区分</td></tr>
+<tr><td>命令从哪来</td><td>可能来自网关、共识日志、回放。撮合不该区分来源</td></tr>
+<tr><td>有几个副本、几台机器</td><td>复制与分片是宿主的事</td></tr>
+</tbody>
+</table>
+</div>
+
+<h2>四、四层模型</h2>
+
+<pre><code>┌───────────────────────────────────────────────┐
+│  L4  宿主层   共识 / 复制 / 分片 / 持久化        │
+├───────────────────────────────────────────────┤
+│  L3  记账层   按 Events 结算：扣款、入账、手续费  │
+├───────────────────────────────────────────────┤
+│  L2  准入层   校验资金与规则，冻结，写准入结论    │
+├───────────────────────────────────────────────┤
+│  L1  撮合层   (Book, Command) → (Book', Events) │  ← 对上面三层一无所知
+└───────────────────────────────────────────────┘</code></pre>
+
+<p><strong>关键性质：层间依赖只能向下，且 L1 对上面三层一无所知。</strong></p>
+
+<p>L1 不 import 任何 L2/L3/L4 的类型。反过来，L2/L3/L4 都依赖 L1 定义的数据契约——这是依赖倒置在撮合上的具体形态。</p>
+
+<h3>这个方向换来了什么</h3>
+
+<blockquote>
+<p><strong>换结算模型不用动撮合。</strong>现货结算和合约结算差异巨大（一个换币，一个开仓平仓），但它们消费的 <code>Events</code> 结构是同一套。这就是第 2 课说「事件只描述过去」的价值：事实的格式不随结算方式改变。</p>
+</blockquote>
+
+<h3>本仓库的落地映射</h3>
+
+<div class="table-wrap">
+<table>
+<thead><tr><th>抽象概念</th><th>本仓库的落地</th></tr></thead>
+<tbody>
+<tr><td><code>Book</code></td><td>订单簿接口，两种实现可互换</td></tr>
+<tr><td>生产用实现</td><td>生产用订单簿实现（ART 树 + 价格桶 + 链表）</td></tr>
+<tr><td>测试用实现</td><td>朴素实现（<code>Naive</code>）（<code>TreeMap</code> 按价位索引 + 每档 <code>LinkedHashMap</code>，慢但好懂，用来交叉验证）</td></tr>
+<tr><td><code>Command</code></td><td>命令对象，同时承载命令与结果回写</td></tr>
+<tr><td><code>Event</code></td><td>撮合事件，单链表，池化复用；创建与挂链由 <code>OrderBookEventsHelper</code> 负责</td></tr>
+<tr><td>L1 撮合层</td><td>撮合层的下单入口，纯状态变换，不碰账户</td></tr>
+<tr><td>L2 准入层</td><td>风控引擎的准入方法，校验 + 冻结</td></tr>
+<tr><td>L3 记账层</td><td>风控引擎的结算方法，消费事件链，改账户</td></tr>
+<tr><td>L4 宿主层</td><td>JRaft + Disruptor 分片</td></tr>
+<tr><td>状态摘要</td><td>订单簿接口的状态哈希</td></tr>
+</tbody>
+</table>
+</div>
+
+<h2>五、数据契约：进出的字段里藏着抽象的成败</h2>
+
+<h3>输入 Command 的三个「不显眼但必须有」的字段</h3>
+
+<pre><code>Command {
+  orderId      : 幂等键，同一 ID 重复到达必须可识别
+  orderType    : GTC | IOC | FOK | BUDGET 变体
+  action       : BID | ASK
+  price        : 限价，或预算单的总预算上限
+  size         : 数量，或预算单的数量上限
+  timestamp    : <span class="hit">唯一允许的时间来源</span>
+  holdPrice    : 准入层冻结时的参考价（成交后按它释放）
+  spec         : 该交易对的规则快照
+}</code></pre>
+
+<ul>
+<li><strong><code>orderId</code></strong>：没有幂等键，重放就无法识别重复命令。日志重放可能重复投递。</li>
+<li><strong><code>timestamp</code></strong>：没有它，撮合会去读时钟，确定性立刻丢掉。</li>
+<li><strong><code>holdPrice</code></strong>：看起来像记账细节，但<strong>必须由撮合随事件原样传出去</strong>。因为冻结是准入层按当时的判断做的，撮合只是执行者，无权重算。</li>
+</ul>
+
+<div class="sidenote">
+<strong><code>holdPrice</code> 是抽象里最容易被漏掉的一个字段。</strong>很多人第一反应是「结算时重新查一下成交价不就行了」——不行。冻结用的参考价和实际成交价不同（跨档成交时更明显），差额要退回买方。这个参考价一旦丢了，事后再也还原不出来。
+</div>
+
+<h3>输出 Event 的三条语义约定</h3>
+
+<pre><code>Event {
+  kind          : TRADE | REDUCE | REJECT
+  size          : 本次涉及数量
+  price         : 成交价（TRADE 时）
+  makerOrderId  : 对手方 ID（TRADE 时）
+  makerDone     : 对手方是否就此结束
+  holdPrice     : 原样透传的冻结参考价
+}</code></pre>
+
+<ol>
+<li><strong>成交事件（TRADE）表示「成交已发生」</strong>，不是「请成交」。事件是事实，不是命令。</li>
+<li><strong>顺序有意义</strong>：同价位多笔成交必须保持撮合顺序；拒绝（REJECT）/ 减量（REDUCE）事件在链头优先处理。</li>
+<li><strong>数量守恒</strong>：所有事件 <code>size</code> 之和，必须精确等于输入 <code>size</code>。</li>
+</ol>
+
+<div class="keypoint">
+<p>第 3 条是最实用的自检不变量。<strong>对不上就说明撮合有 bug，不用等结算层发现。</strong>这条约束的力量在于：它是「脱离实现可被检验」的性质，不需要你理解 ART 树或链表就能验证。</p>
+</div>
+
+<h2>六、必须维持的不变量</h2>
+
+<p>抽象的真正价值在这些不变量上——它们是<strong>可以脱离实现被检验</strong>的性质。</p>
+
+<div class="table-wrap">
+<table>
+<thead><tr><th>类别</th><th>不变量</th><th>破了会怎样</th></tr></thead>
+<tbody>
+<tr><td>账本</td><td><strong>价格优先</strong>：买单从最低卖价吃起</td><td>成交价劣于市场最优，用户无故受损</td></tr>
+<tr><td>账本</td><td><strong>时间优先</strong>：同价位先进入者先成交</td><td>后挂单插队，结果不可复现</td></tr>
+<tr><td>账本</td><td><strong>不跨越</strong>：对手未吃完不得跳过它</td><td>等价于破坏时间优先</td></tr>
+<tr><td>状态</td><td><strong>量守恒</strong>：size = 成交 + 撤销 + 拒绝</td><td>钱凭空出现或消失</td></tr>
+<tr><td>状态</td><td><strong>无隐式创建</strong>：撮合不产生新订单</td><td>凭空多出流动性</td></tr>
+<tr><td>状态</td><td><strong>已成交不可逆</strong>：成交不能被同一命令撤回</td><td>事件链与终态矛盾</td></tr>
+<tr><td>确定性</td><td><strong>可重放</strong>：同一序列必得同一终态</td><td>副本分叉，账目对不上</td></tr>
+<tr><td>确定性</td><td><strong>状态可摘要</strong>：实现无关的状态哈希</td><td>无法低成本确认是否分叉</td></tr>
+</tbody>
+</table>
+</div>
+
+<h3>「状态哈希必须与实现无关」——抽象被真正检验的地方</h3>
+
+<p>本仓库有两种完全不同的订单簿实现：</p>
+
+<pre><code>OrderBookDirectImpl    ART 树 + 价格桶 + 双向链表 + 对象池   （生产用）
+OrderBookNaiveImpl     TreeMap<价位, 档> + 每档 LinkedHashMap     （测试用，慢但好懂）
+
+两者对同一个状态，必须给出<span class="hit">同一个 stateHash()</span>。</code></pre>
+
+<p>订单簿接口的默认状态哈希实现是把 <code>askOrdersStream(true)</code> 和 <code>bidOrdersStream(true)</code> 两个流各自做哈希，再加上交易对规则快照的哈希，<strong>完全不关心底层是 ART 树 + 链表还是 <code>TreeMap</code> + <code>LinkedHashMap</code></strong>。这正是「状态可摘要且实现无关」的落地。</p>
+
+<p>而且这不是纸面性质，是被测试实际验证的：<code>multipleCommandsCompareTest</code>（两种实现逐段比对状态哈希的那个测试）一边跑生产实现、一边跑朴素实现（<code>Naive</code>），跑 <strong>10 万条命令</strong>，并且<strong>每 100 条命令比对一次两者的状态哈希</strong>（开头也先比一次）。某个实现一旦违反不变量，最迟 100 条命令内就会红。</p>
+
+<h2>七、撮合不负责什么（最容易侵蚀的边界）</h2>
+
+<div class="table-wrap">
+<table>
+<thead><tr><th>不是撮合的职责</th><th>归属</th></tr></thead>
+<tbody>
+<tr><td>判断用户有没有钱</td><td>准入层</td></tr>
+<tr><td>冻结与解冻</td><td>准入层（冻结）+ 记账层（释放）</td></tr>
+<tr><td>扣款、入账、收手续费</td><td>记账层</td></tr>
+<tr><td>成交价是否合理</td><td>撮合只执行价格优先；合理性是准入层和风控的事</td></tr>
+<tr><td>命令的顺序</td><td>宿主层</td></tr>
+<tr><td>崩溃后恢复</td><td>宿主层（日志 + 快照）</td></tr>
+<tr><td>一个交易对放哪台机器</td><td>宿主层分片</td></tr>
+</tbody>
+</table>
+</div>
+
+<div class="warn">
+<p><strong>「风险限额」这条边界特别容易被破。</strong>很多系统会在撮合里加「单笔最大量」「价格笼子」之类的检查。这些<strong>不属于撮合</strong>——它们是准入层的规则。</p>
+<p>理由很硬：违反了要<strong>拒绝</strong>，而撮合层没有「拒绝一个已经准入的命令」这个语义，它只有「没吃到」。硬塞进去，撮合就同时承担了「执行」和「审批」两种语义，事件守恒立刻对不上——会出现「撮合内部产生但不产生任何事件」的消失量。</p>
+</div>
+
+<h2>八、这个抽象换来的三个可验证收益</h2>
+
+<div class="ref-grid">
+  <div class="ref-card">
+    <h4>可替换</h4>
+    <p>换订单簿数据结构（ART 树 → 跳表 → 数组）不影响上层；换结算模型（现货 → 合约）不影响撮合。</p>
+    <p>证据：本仓库 <code>Direct</code> 和 <code>Naive</code> 两种实现共存并逐条命令比对状态哈希。</p>
+  </div>
+  <div class="ref-card">
+    <h4>可独立测试</h4>
+    <p>撮合可以在没有账户、没有共识的情况下被验证：给一个订单簿、一串命令，比对状态哈希和事件序列即可。不用起集群。</p>
+  </div>
+  <div class="ref-card">
+    <h4>可组合成集群</h4>
+    <p>因为确定性，撮合能自然复制到多节点；因为状态可摘要，副本之间能低成本校验是否分叉。</p>
+    <p><strong>L4 的能力是从 L1 的性质里长出来的，不是外加的。</strong></p>
+  </div>
+</div>
+
+<div class="quiz-set">
+  <h3>自测 · 判断边界的能力</h3>
+
+  <div class="quiz" data-answer="C">
+    <p class="quiz-q">产品提需求：「单笔下单数量不得超过 1000，超了直接拒单。」这条规则该落在哪一层？</p>
+    <ul class="quiz-options">
+      <li data-opt="A" data-why="撮合层没有「拒绝一个已准入命令」的语义，它只有「没吃到」。硬塞进去会破坏事件守恒。"><span class="opt-mark">A</span><span>撮合层，因为数量约束属于撮合的核心规则</span></li>
+      <li data-opt="B" data-why="记账层是成交之后的事，那时拒单已经太晚了，钱和订单簿都已经改过。"><span class="opt-mark">B</span><span>记账层，因为超限本质上是一种资金层面的约束</span></li>
+      <li data-opt="C" data-why="对。凡是要「拒绝」的规则，都在准入层——那里才有拒绝的语义，且拒单不进撮合，不会污染事件守恒。"><span class="opt-mark">C</span><span>准入层，因为只有这一层拥有拒绝命令的完整语义</span></li>
+      <li data-opt="D" data-why="宿主层管定序、复制、分片，不管业务规则；而且它也不该知道交易数量。"><span class="opt-mark">D</span><span>宿主层，因为限额是集群维度而非单机维度的事</span></li>
+    </ul>
+    <div class="quiz-feedback"><span class="verdict"></span><span class="why"></span></div>
+  </div>
+
+  <div class="quiz" data-answer="A">
+    <p class="quiz-q"><code>holdPrice</code> 为什么必须由撮合随事件传给结算层，而不是结算时重算？</p>
+    <ul class="quiz-options">
+      <li data-opt="A" data-why="对。冻结是准入层按当时判断做的，撮合只是执行者；事后再算已无法还原「当时那个参考价」，差额就退错了。"><span class="opt-mark">A</span><span>它是下单时冻结的依据，事后无法还原当时的判断</span></li>
+      <li data-opt="B" data-why="重算不是慢，而是算不出来——缺的是当时的信息，不是算力。"><span class="opt-mark">B</span><span>重算它的计算代价太高，会拖慢结算的整体速度</span></li>
+      <li data-opt="C" data-why="恰恰相反，参考价与成交价常常不同（跨档成交时尤其明显），差额要退回。"><span class="opt-mark">C</span><span>它恒等于成交价，传它只是为了少查一次订单簿</span></li>
+      <li data-opt="D" data-why="合规审计是附带好处，不是必须透传的原因；原因是算了也不对。"><span class="opt-mark">D</span><span>它是合规审计需要的字段，与结算逻辑本身无关</span></li>
+    </ul>
+    <div class="quiz-feedback"><span class="verdict"></span><span class="why"></span></div>
+  </div>
+
+  <div class="quiz" data-answer="D">
+    <p class="quiz-q">为什么「两种不同实现的 stateHash 必须相等」是对抽象最有力的检验？</p>
+    <ul class="quiz-options">
+      <li data-opt="A" data-why="哈希相等并不说明性能相同，两者性能差很远（Naive 慢得多）。"><span class="opt-mark">A</span><span>因为它顺带证明了两种实现的性能基本相当</span></li>
+      <li data-opt="B" data-why="它恰恰不依赖任何实现细节，这正是它的价值。"><span class="opt-mark">B</span><span>因为它把实现细节写进了哈希函数的定义之中</span></li>
+      <li data-opt="C" data-why="哈希一致不能推出内存占用或正确性之外的东西，它检验的是语义等价。"><span class="opt-mark">C</span><span>因为它能保证两个实现的内存占用始终一致</span></li>
+      <li data-opt="D" data-why="对。哈希若与实现无关却处处相等，说明两个实现维持了同一套不变量——这是脱离实现检验抽象的正确方式。"><span class="opt-mark">D</span><span>因为不变量由此可脱离具体实现被直接验证</span></li>
+    </ul>
+    <div class="quiz-feedback"><span class="verdict"></span><span class="why"></span></div>
+  </div>
+
+  <div class="quiz-progress"></div>
+</div>
+
+<h2>九、一手材料</h2>
+
+<div class="primary-source">
+<a href="../../../learn/撮合/02-抽象模型/02-撮合抽象.md">原文：<code>learn/撮合/02-抽象模型/02-撮合抽象.md</code></a> —— 本课的全部结论来自这篇，尤其是第 2、3、6 节。<br>
+如果你只有一个外部材料可读：<a href="https://martinfowler.com/articles/lmax.html" target="_blank" rel="noopener">The LMAX Architecture</a> 的「Keeping it all in memory」与「Programming Model」两节——它讲清了「为什么单线程 + 事件溯源能同时给出确定性和速度」。
+</div>
+
+<ul class="diagram-links">
+  <li><a href="../../../learn/撮合/02-抽象模型/撮合抽象-边界与端口.html" target="_blank" rel="noopener"><span class="d-title">撮合抽象-边界与端口</span></a><span class="d-desc">撮合在中间，谁在边界外，各层职责。配合第三节看。</span></li>
+  <li><a href="../../../learn/撮合/02-抽象模型/撮合抽象-分层模型.html" target="_blank" rel="noopener"><span class="d-title">撮合抽象-分层模型</span></a><span class="d-desc">L1–L4 的单向依赖与可替换点。配合第四节看。</span></li>
+  <li><a href="../../../learn/撮合/02-抽象模型/撮合抽象-纯函数时序.html" target="_blank" rel="noopener"><span class="d-title">撮合抽象-纯函数时序</span></a><span class="d-desc">两个输入、两个输出。配合第二节看。</span></li>
+</ul>
+
+<div class="ask-teacher">
+<strong>这一课的价值在「用」。</strong>你手上有任何一条真实需求或设计争议，拿来让我判断它该落在哪层、会破哪条不变量——这比再读一遍概念有效得多。也可以直接问「如果我就是想在撮合里加这条检查，最坏会怎样」。
+</div>
+
+<nav class="lesson-nav">
+  <a href="./0002-订单类型与盘口.html"><span class="nav-label">上一课</span>订单类型与盘口语言</a>
+  <a href="./0004-订单簿为什么快.html" class="next"><span class="nav-label">下一课</span>订单簿为什么取最优档是 O(1)</a>
+</nav>
+
+</div>
+<script src="../assets/quiz.js"></script>
+<script src="../assets/course.js"></script>
+</body>
+</html>

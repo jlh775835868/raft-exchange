@@ -1,0 +1,681 @@
+/* ==========================================================================
+   撮合课程 · 共享样式表
+   所有 lesson / reference 都链接这一份，保证整门课看起来是同一门课。
+   设计约束：Tufte 取向——窄行宽、克制的色彩、正文优先；必须能打印。
+   ========================================================================== */
+
+:root {
+  /* 排版 */
+  --measure: 68ch;
+  --font-serif: "Iowan Old Style", "Palatino Linotype", "Source Han Serif SC",
+                "Noto Serif CJK SC", "Songti SC", Georgia, serif;
+  --font-sans: "Inter", -apple-system, "Segoe UI", "Source Han Sans SC",
+               "Noto Sans CJK SC", "PingFang SC", "Microsoft YaHei", sans-serif;
+  --font-mono: "JetBrains Mono", "Cascadia Code", "SF Mono", Consolas,
+               "SFMono-Regular", monospace;
+
+  /* 明暗两套色板 */
+  --bg: #fdfcfa;
+  --fg: #1c1b19;
+  --fg-soft: #5c5852;
+  --fg-faint: #8b857c;
+  --rule: #ddd8cf;
+  --rule-soft: #eae5dc;
+  --accent: #8a5a2b;      /* 焦糖色，克制 */
+  --accent-soft: #f3ebe1;
+  --ok: #2f6b4f;
+  --ok-bg: #e8f2ec;
+  --bad: #9b3428;
+  --bad-bg: #f8e9e6;
+  --code-bg: #f5f2ec;
+  --code-fg: #33302a;
+  --shadow: 0 1px 2px rgba(28, 27, 25, .06), 0 8px 24px rgba(28, 27, 25, .04);
+}
+
+html[data-theme="dark"] {
+  --bg: #16161a;
+  --fg: #e6e3dd;
+  --fg-soft: #a8a49c;
+  --fg-faint: #78746d;
+  --rule: #2d2c31;
+  --rule-soft: #232227;
+  --accent: #d5a66b;
+  --accent-soft: #2a2419;
+  --ok: #7bc4a0;
+  --ok-bg: #16281f;
+  --bad: #e08a7c;
+  --bad-bg: #2b1a18;
+  --code-bg: #1e1d22;
+  --code-fg: #d8d4cb;
+  --shadow: 0 1px 2px rgba(0, 0, 0, .5), 0 8px 24px rgba(0, 0, 0, .35);
+}
+
+/* --------------------------------------------------------------------------
+   基础
+   -------------------------------------------------------------------------- */
+
+* { box-sizing: border-box; }
+
+html {
+  background: var(--bg);
+  color: var(--fg);
+  -webkit-text-size-adjust: 100%;
+}
+
+body {
+  margin: 0;
+  padding: 3.5rem 1.5rem 6rem;
+  font-family: var(--font-serif);
+  font-size: 17.5px;
+  line-height: 1.72;
+  text-rendering: optimizeLegibility;
+  -webkit-font-smoothing: antialiased;
+}
+
+.page {
+  max-width: var(--measure);
+  margin: 0 auto;
+}
+
+/* --------------------------------------------------------------------------
+   课程页头
+   -------------------------------------------------------------------------- */
+
+.lesson-head {
+  margin-bottom: 3rem;
+  padding-bottom: 1.6rem;
+  border-bottom: 1px solid var(--rule);
+}
+
+.lesson-kicker {
+  font-family: var(--font-sans);
+  font-size: .72rem;
+  letter-spacing: .14em;
+  text-transform: uppercase;
+  color: var(--accent);
+  margin: 0 0 .9rem;
+}
+
+.lesson-head h1 {
+  font-size: 2.05rem;
+  line-height: 1.25;
+  font-weight: 600;
+  letter-spacing: -.01em;
+  margin: 0 0 .7rem;
+}
+
+.lesson-standfirst {
+  font-size: 1.06rem;
+  color: var(--fg-soft);
+  margin: 0;
+  max-width: 62ch;
+}
+
+/* 一课的时间预算与前置，一眼可见 */
+.lesson-meta {
+  display: flex;
+  flex-wrap: wrap;
+  gap: .5rem 1.4rem;
+  margin-top: 1.1rem;
+  font-family: var(--font-sans);
+  font-size: .8rem;
+  color: var(--fg-faint);
+}
+
+.lesson-meta span { white-space: nowrap; }
+
+/* --------------------------------------------------------------------------
+   正文结构
+   -------------------------------------------------------------------------- */
+
+h2 {
+  font-size: 1.34rem;
+  font-weight: 600;
+  letter-spacing: -.005em;
+  margin: 3rem 0 .8rem;
+  padding-top: .2rem;
+}
+
+h3 {
+  font-family: var(--font-sans);
+  font-size: 1rem;
+  font-weight: 600;
+  margin: 2rem 0 .5rem;
+  color: var(--fg);
+}
+
+p { margin: 0 0 1.05rem; }
+
+p.lead {
+  font-size: 1.08rem;
+  color: var(--fg-soft);
+}
+
+a {
+  color: var(--accent);
+  text-decoration: none;
+  border-bottom: 1px solid var(--accent-soft);
+}
+
+a:hover { border-bottom-color: var(--accent); }
+
+strong { font-weight: 600; }
+
+em { font-style: italic; }
+
+ul, ol { margin: 0 0 1.1rem; padding-left: 1.4rem; }
+
+li { margin: .3rem 0; }
+
+li::marker { color: var(--fg-faint); }
+
+hr {
+  border: 0;
+  border-top: 1px solid var(--rule);
+  margin: 2.6rem 0;
+}
+
+/* 引用块：用来放「业务上真正重要的一句话」 */
+blockquote {
+  margin: 1.5rem 0;
+  padding: .9rem 1.2rem;
+  border-left: 2px solid var(--accent);
+  background: var(--accent-soft);
+  color: var(--fg);
+  font-size: 1.02rem;
+}
+
+blockquote p:last-child { margin-bottom: 0; }
+
+/* --------------------------------------------------------------------------
+   代码与结构图（一律等宽、可横向滚动、不破坏正文节奏）
+   -------------------------------------------------------------------------- */
+
+code {
+  font-family: var(--font-mono);
+  font-size: .86em;
+  background: var(--code-bg);
+  color: var(--code-fg);
+  padding: .1em .34em;
+  border-radius: 3px;
+  white-space: nowrap;
+}
+
+pre {
+  font-family: var(--font-mono);
+  font-size: .8rem;
+  line-height: 1.62;
+  background: var(--code-bg);
+  color: var(--code-fg);
+  padding: 1.05rem 1.2rem;
+  border-radius: 5px;
+  border: 1px solid var(--rule-soft);
+  overflow-x: auto;
+  margin: 1.4rem 0;
+  tab-size: 2;
+}
+
+pre code {
+  background: none;
+  padding: 0;
+  font-size: 1em;
+  white-space: pre;
+}
+
+pre .cmt { color: var(--fg-faint); font-style: italic; }
+pre .hit { color: var(--accent); font-weight: 600; }
+
+/* --------------------------------------------------------------------------
+   侧注（Tufte 式）——用于承载「工程取舍」这类旁注
+   -------------------------------------------------------------------------- */
+
+.sidenote {
+  font-family: var(--font-sans);
+  font-size: .82rem;
+  line-height: 1.55;
+  color: var(--fg-soft);
+  border-left: 1px solid var(--rule);
+  padding: .1rem 0 .1rem .9rem;
+  margin: 1.5rem 0;
+}
+
+.sidenote strong { color: var(--fg); }
+
+/* --------------------------------------------------------------------------
+   关键结论盒
+   -------------------------------------------------------------------------- */
+
+.keypoint {
+  margin: 1.8rem 0;
+  padding: 1.1rem 1.3rem;
+  background: var(--code-bg);
+  border: 1px solid var(--rule-soft);
+  border-radius: 5px;
+}
+
+.keypoint::before {
+  content: "结论";
+  display: block;
+  font-family: var(--font-sans);
+  font-size: .68rem;
+  letter-spacing: .16em;
+  text-transform: uppercase;
+  color: var(--accent);
+  margin-bottom: .5rem;
+}
+
+.keypoint p:last-child { margin-bottom: 0; }
+
+/* 警示盒：用来标「这里有个坑 / 这里有条不能破的边界」 */
+.warn {
+  margin: 1.8rem 0;
+  padding: 1.1rem 1.3rem;
+  border: 1px solid var(--rule-soft);
+  border-left: 3px solid var(--bad);
+  border-radius: 5px;
+}
+
+.warn::before {
+  content: "陷阱";
+  display: block;
+  font-family: var(--font-sans);
+  font-size: .68rem;
+  letter-spacing: .16em;
+  text-transform: uppercase;
+  color: var(--bad);
+  margin-bottom: .5rem;
+}
+
+.warn p:last-child { margin-bottom: 0; }
+
+/* --------------------------------------------------------------------------
+   表格
+   -------------------------------------------------------------------------- */
+
+.table-wrap { overflow-x: auto; margin: 1.5rem 0; }
+
+table {
+  width: 100%;
+  border-collapse: collapse;
+  font-family: var(--font-sans);
+  font-size: .86rem;
+  line-height: 1.55;
+}
+
+thead th {
+  text-align: left;
+  font-weight: 600;
+  padding: .55rem .7rem;
+  border-bottom: 1.5px solid var(--rule);
+  color: var(--fg);
+  white-space: nowrap;
+}
+
+tbody td {
+  padding: .5rem .7rem;
+  border-bottom: 1px solid var(--rule-soft);
+  vertical-align: top;
+  color: var(--fg-soft);
+}
+
+tbody td:first-child { color: var(--fg); }
+
+tbody tr:last-child td { border-bottom: 1px solid var(--rule); }
+
+/* --------------------------------------------------------------------------
+   测验组件（配合 assets/quiz.js）
+   -------------------------------------------------------------------------- */
+
+.quiz-set {
+  margin: 2.4rem 0 2rem;
+  padding: 1.4rem 1.5rem;
+  border: 1px solid var(--rule);
+  border-radius: 6px;
+  background: var(--bg);
+  box-shadow: var(--shadow);
+}
+
+.quiz-set > h3 {
+  margin-top: 0;
+  font-family: var(--font-sans);
+  font-size: .74rem;
+  letter-spacing: .15em;
+  text-transform: uppercase;
+  color: var(--accent);
+}
+
+.quiz {
+  margin: 1.5rem 0 1.8rem;
+}
+
+.quiz:first-of-type { margin-top: 1rem; }
+
+.quiz > .quiz-q {
+  font-family: var(--font-sans);
+  font-size: .95rem;
+  font-weight: 600;
+  line-height: 1.55;
+  margin: 0 0 .85rem;
+  color: var(--fg);
+}
+
+.quiz-options {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+
+.quiz-options > li {
+  font-family: var(--font-sans);
+  font-size: .9rem;
+  line-height: 1.55;
+  padding: .6rem .85rem;
+  margin: .35rem 0;
+  border: 1px solid var(--rule);
+  border-radius: 4px;
+  cursor: pointer;
+  transition: background .12s ease, border-color .12s ease;
+  user-select: none;
+  display: flex;
+  gap: .7rem;
+  align-items: baseline;
+}
+
+.quiz-options > li:hover { border-color: var(--accent); }
+
+.quiz-options > li .opt-mark {
+  font-family: var(--font-mono);
+  font-size: .78rem;
+  color: var(--fg-faint);
+  flex: 0 0 1.1rem;
+}
+
+.quiz-options > li.is-correct {
+  background: var(--ok-bg);
+  border-color: var(--ok);
+  color: var(--ok);
+}
+
+.quiz-options > li.is-wrong {
+  background: var(--bad-bg);
+  border-color: var(--bad);
+  color: var(--bad);
+}
+
+.quiz-options > li.is-correct .opt-mark,
+.quiz-options > li.is-wrong .opt-mark { color: inherit; }
+
+.quiz-options > li.is-locked { cursor: default; }
+
+.quiz.answered .quiz-options > li:not(.is-correct):not(.is-wrong) {
+  opacity: .55;
+}
+
+.quiz-feedback {
+  display: none;
+  margin-top: .8rem;
+  padding: .75rem .95rem;
+  font-family: var(--font-sans);
+  font-size: .84rem;
+  line-height: 1.6;
+  border-radius: 4px;
+  border: 1px solid var(--rule-soft);
+  background: var(--code-bg);
+  color: var(--fg-soft);
+}
+
+.quiz.answered .quiz-feedback { display: block; }
+
+.quiz-feedback.is-correct {
+  border-color: var(--ok);
+  background: var(--ok-bg);
+  color: var(--ok);
+}
+
+.quiz-feedback.is-wrong {
+  border-color: var(--bad);
+  background: var(--bad-bg);
+  color: var(--bad);
+}
+
+/* 该题的得分点提示，答完后才出现 */
+.quiz-feedback .why {
+  display: block;
+  margin-top: .35rem;
+  color: var(--fg-soft);
+}
+
+.quiz-progress {
+  margin-top: 1.4rem;
+  padding-top: .9rem;
+  border-top: 1px solid var(--rule-soft);
+  font-family: var(--font-sans);
+  font-size: .8rem;
+  color: var(--fg-faint);
+  display: flex;
+  justify-content: space-between;
+  gap: 1rem;
+  flex-wrap: wrap;
+}
+
+.quiz-progress .score { color: var(--fg); font-weight: 600; }
+
+/* --------------------------------------------------------------------------
+   折叠区（答案、详解）
+   -------------------------------------------------------------------------- */
+
+details {
+  margin: 1.4rem 0;
+  padding: .75rem 1.1rem;
+  border: 1px solid var(--rule-soft);
+  border-radius: 5px;
+  background: var(--code-bg);
+}
+
+summary {
+  cursor: pointer;
+  font-family: var(--font-sans);
+  font-size: .86rem;
+  font-weight: 600;
+  color: var(--accent);
+}
+
+details[open] summary { margin-bottom: .8rem; }
+
+details > *:last-child { margin-bottom: 0; }
+
+/* --------------------------------------------------------------------------
+   页脚导航
+   -------------------------------------------------------------------------- */
+
+.lesson-nav {
+  margin-top: 3.5rem;
+  padding-top: 1.4rem;
+  border-top: 1px solid var(--rule);
+  display: flex;
+  justify-content: space-between;
+  gap: 1.5rem;
+  font-family: var(--font-sans);
+  font-size: .85rem;
+  flex-wrap: wrap;
+}
+
+.lesson-nav a {
+  border-bottom: 0;
+  color: var(--accent);
+}
+
+.lesson-nav .nav-label {
+  display: block;
+  font-size: .7rem;
+  letter-spacing: .12em;
+  text-transform: uppercase;
+  color: var(--fg-faint);
+  margin-bottom: .2rem;
+}
+
+.lesson-nav .next { text-align: right; margin-left: auto; }
+
+/* 「问老师」提示，每课都要有 */
+.ask-teacher {
+  margin-top: 2.2rem;
+  padding: 1rem 1.2rem;
+  border: 1px dashed var(--rule);
+  border-radius: 5px;
+  font-family: var(--font-sans);
+  font-size: .85rem;
+  line-height: 1.6;
+  color: var(--fg-soft);
+}
+
+.ask-teacher strong { color: var(--fg); }
+
+/* 「先读这个」一手资源块 */
+.primary-source {
+  margin: 2rem 0;
+  padding: 1rem 1.2rem;
+  border-left: 2px solid var(--rule);
+  font-family: var(--font-sans);
+  font-size: .85rem;
+  line-height: 1.6;
+  color: var(--fg-soft);
+}
+
+.primary-source::before {
+  content: "首选一手材料";
+  display: block;
+  font-size: .68rem;
+  letter-spacing: .15em;
+  text-transform: uppercase;
+  color: var(--fg-faint);
+  margin-bottom: .4rem;
+}
+
+/* 图的外部链接卡片（archify 生成的 HTML 体积大，只引不嵌） */
+.diagram-links {
+  margin: 1.6rem 0;
+  padding: 0;
+  list-style: none;
+}
+
+.diagram-links > li {
+  margin: .5rem 0;
+  padding: .7rem .95rem;
+  border: 1px solid var(--rule-soft);
+  border-radius: 4px;
+  font-family: var(--font-sans);
+  font-size: .85rem;
+  line-height: 1.55;
+  background: var(--code-bg);
+}
+
+.diagram-links .d-title { font-weight: 600; color: var(--fg); }
+.diagram-links .d-desc { display: block; color: var(--fg-soft); font-size: .82rem; }
+
+/* --------------------------------------------------------------------------
+   参考文档（reference/*.html）：更紧凑，为打印与速查优化
+   -------------------------------------------------------------------------- */
+
+body.reference {
+  font-size: 16px;
+  padding-top: 2.5rem;
+}
+
+.ref-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(18rem, 1fr));
+  gap: 1.4rem;
+  margin: 1.6rem 0;
+}
+
+.ref-card {
+  border: 1px solid var(--rule-soft);
+  border-radius: 5px;
+  padding: .9rem 1.1rem;
+  background: var(--code-bg);
+  font-size: .88rem;
+  font-family: var(--font-sans);
+  line-height: 1.58;
+}
+
+.ref-card h4 {
+  margin: 0 0 .5rem;
+  font-family: var(--font-sans);
+  font-size: .82rem;
+  letter-spacing: .04em;
+  color: var(--accent);
+}
+
+.ref-card ul { margin: 0; padding-left: 1.15rem; }
+.ref-card li { margin: .25rem 0; }
+.ref-card p:last-child { margin-bottom: 0; }
+
+/* --------------------------------------------------------------------------
+   明暗切换按钮（由 assets/course.js 注入）
+   -------------------------------------------------------------------------- */
+
+.theme-toggle {
+  position: fixed;
+  top: 1rem;
+  right: 1rem;
+  z-index: 10;
+  width: 2.1rem;
+  height: 2.1rem;
+  padding: 0;
+  border: 1px solid var(--rule);
+  border-radius: 50%;
+  background: var(--bg);
+  color: var(--fg-soft);
+  font-family: var(--font-sans);
+  font-size: .78rem;
+  line-height: 1;
+  cursor: pointer;
+  transition: border-color .12s ease, color .12s ease;
+}
+
+.theme-toggle:hover {
+  border-color: var(--accent);
+  color: var(--accent);
+}
+
+@media print {
+  .theme-toggle { display: none; }
+}
+
+/* --------------------------------------------------------------------------
+   打印
+   -------------------------------------------------------------------------- */
+
+@media print {
+  html, html[data-theme="dark"] {
+    --bg: #fff; --fg: #000; --fg-soft: #333; --fg-faint: #666;
+    --rule: #bbb; --rule-soft: #ddd; --accent: #6b4420;
+    --accent-soft: #f6f2ec; --code-bg: #f7f7f5; --code-fg: #222;
+  }
+
+  body { padding: 0; font-size: 11pt; line-height: 1.5; }
+
+  .lesson-nav, .ask-teacher, .quiz-progress { display: none; }
+
+  pre, table, .keypoint, .warn, .quiz-set { page-break-inside: avoid; }
+
+  a { color: #000; border-bottom: 0; }
+  a[href^="http"]::after { content: " (" attr(href) ")"; font-size: .8em; color: #555; }
+
+  h2, h3 { page-break-after: avoid; }
+}
+
+/* --------------------------------------------------------------------------
+   窄屏
+   -------------------------------------------------------------------------- */
+
+@media (max-width: 40rem) {
+  body { padding: 2rem 1.1rem 4rem; font-size: 16.5px; }
+  .lesson-head h1 { font-size: 1.65rem; }
+  .lesson-nav { flex-direction: column; }
+  .lesson-nav .next { text-align: left; margin-left: 0; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  * { transition: none !important; animation: none !important; }
+}

@@ -1,0 +1,203 @@
+<!DOCTYPE html>
+<html lang="zh-CN" data-theme="light">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<meta name="color-scheme" content="light dark">
+<title>撮合课程 · 目录</title>
+<link rel="stylesheet" href="./assets/course.css">
+<script>
+(function () {
+  try {
+    var p = new URLSearchParams(location.search).get('theme');
+    var t = p === 'light' || p === 'dark' ? p : localStorage.getItem('course-theme');
+    if (t !== 'light' && t !== 'dark') {
+      t = window.matchMedia('(prefers-color-scheme: light)').matches ? 'light' : 'dark';
+    }
+    document.documentElement.setAttribute('data-theme', t);
+  } catch (_) {}
+})();
+</script>
+<style>
+  .lesson-list { list-style: none; padding: 0; margin: 1.6rem 0; }
+  .lesson-list > li {
+    margin: 0 0 .7rem;
+    padding: .95rem 1.15rem .95rem 3.4rem;
+    border: 1px solid var(--rule-soft);
+    border-radius: 5px;
+    position: relative;
+    background: var(--code-bg);
+    font-family: var(--font-sans);
+  }
+  /* 课号用 [data-n] 显式给出，避免分段的课程列表各自重置计数器 */
+  .lesson-list > li::before {
+    content: attr(data-n);
+    position: absolute;
+    left: 1.15rem;
+    top: 1.05rem;
+    font-family: var(--font-mono);
+    font-size: .78rem;
+    color: var(--accent);
+    letter-spacing: .02em;
+  }
+  .lesson-list .l-title { font-weight: 600; font-size: .98rem; display: block; }
+  .lesson-list .l-title a { border-bottom: 0; }
+  .lesson-list .l-desc { display: block; font-size: .84rem; color: var(--fg-soft); margin-top: .28rem; line-height: 1.55; }
+  .lesson-list .l-meta { display: block; font-size: .74rem; color: var(--fg-faint); margin-top: .32rem; }
+  .phase-tag {
+    display: inline-block;
+    font-family: var(--font-sans);
+    font-size: .68rem;
+    letter-spacing: .13em;
+    text-transform: uppercase;
+    color: var(--accent);
+    background: var(--accent-soft);
+    padding: .14rem .5rem;
+    border-radius: 3px;
+    margin-top: 1.8rem;
+    margin-bottom: .7rem;
+  }
+  .mission-card {
+    border: 1px solid var(--rule);
+    border-radius: 6px;
+    padding: 1.15rem 1.35rem;
+    background: var(--code-bg);
+    font-family: var(--font-sans);
+    font-size: .86rem;
+    line-height: 1.62;
+    margin: 1.6rem 0 2.2rem;
+  }
+  .mission-card h3 { margin: 0 0 .55rem; font-size: .9rem; }
+  .mission-card ul { margin: .3rem 0 .8rem; padding-left: 1.2rem; }
+  .mission-card p:last-child { margin-bottom: 0; }
+</style>
+</head>
+<body>
+<div class="page">
+
+<header class="lesson-head">
+  <p class="lesson-kicker">课程 · 8 课</p>
+  <h1>撮合：从业务到做法</h1>
+  <p class="lesson-standfirst">面向「资深工程师但不熟悉交易」的撮合课程。不讲代码怎么写，讲<strong>这门业务在解决什么问题、用了什么做法、代价是什么</strong>。代码只用来印证设计。</p>
+  <p class="lesson-meta">
+    <span>共 8 课 · 单课 15–25 分钟</span>
+    <span>材料来源：<code>learn/撮合/</code> + 本仓库源码</span>
+    <span>不含客服分配部分</span>
+  </p>
+</header>
+
+<div class="mission-card">
+  <h3>这个课程为你设的目标</h3>
+  <p>学完之后，你要能做到：<strong>看懂任何一家交易所讲的撮合规则，并能判断一个撮合设计方案好在哪、代价在哪</strong>；在评审里指出「这条边界不能破，破了会出什么事」。</p>
+  <p>完整目标与范围见 <a href="./MISSION.md">MISSION.md</a>。</p>
+</div>
+
+<span class="phase-tag">第一部分 · 业务地基</span>
+<ol class="lesson-list">
+  <li data-n="01">
+    <span class="l-title"><a href="./lessons/0001-一笔单的全链路.html">一笔单的全链路地图</a></span>
+    <span class="l-desc">五段链路、每段为什么必须存在，以及「撮合不碰钱」这条边界的由来。</span>
+    <span class="l-meta">20 分钟 · 无前置</span>
+  </li>
+  <li data-n="02">
+    <span class="l-title"><a href="./lessons/0002-订单类型与盘口.html">订单类型与盘口语言</a></span>
+    <span class="l-desc">GTC / IOC / FOK / 预算单、被动方与主动方、两条方向相反的链。交易侧的母语。</span>
+    <span class="l-meta">20 分钟 · 前置：第 1 课</span>
+  </li>
+</ol>
+
+<span class="phase-tag">第二部分 · 设计与取舍</span>
+<ol class="lesson-list" start="3">
+  <li data-n="03">
+    <span class="l-title"><a href="./lessons/0003-纯函数与四层边界.html">撮合是纯函数：四层边界</a></span>
+    <span class="l-desc">(Book, Command) → (Book', Events)、四层单向依赖、不变量清单。一把判断「需求该落哪层」的尺子。</span>
+    <span class="l-meta">25 分钟 · 前置：第 1、2 课</span>
+  </li>
+  <li data-n="04">
+    <span class="l-title"><a href="./lessons/0004-订单簿为什么快.html">订单簿为什么取最优档是 O(1)</a></span>
+    <span class="l-desc">ART 价格索引 + 一条贯穿全体位的链表 + orderId 索引；裸指针、档尾路标、对象池。</span>
+    <span class="l-meta">25 分钟 · 前置：第 3 课</span>
+  </li>
+  <li data-n="05">
+    <span class="l-title"><a href="./lessons/0005-候选序列与前缀.html">候选序列与前缀消费</a></span>
+    <span class="l-desc">全课最核心一节：撮合不是「找能成交的单」，是在有序序列上消费最长前缀。三类停机原因。</span>
+    <span class="l-meta">25 分钟 · 前置：第 4 课</span>
+  </li>
+  <li data-n="06">
+    <span class="l-title"><a href="./lessons/0006-事件链与结算.html">事件链与结算</a></span>
+    <span class="l-desc">为什么输出是事件链不是返回值；拒绝事件为什么在链头；冻结参考价为什么必须原样透传；R2Sync 在修什么。</span>
+    <span class="l-meta">22 分钟 · 前置：第 3、5 课</span>
+  </li>
+  <li data-n="07">
+    <span class="l-title"><a href="./lessons/0007-并发三道闸.html">并发三道闸与两条分片</a></span>
+    <span class="l-desc">并发是被结构消掉的，不是被锁住的；两条路由不对齐；代价是热门交易对撞单核上限。</span>
+    <span class="l-meta">25 分钟 · 前置：第 4、5 课</span>
+  </li>
+</ol>
+
+<span class="phase-tag">第三部分 · 收官</span>
+<ol class="lesson-list" start="8">
+  <li data-n="08">
+    <span class="l-title"><a href="./lessons/0008-综合自测与代码导航.html">综合自测与代码导航</a></span>
+    <span class="l-desc">8 道跨课综合题 + 「想深入时从哪下手」的导航表 + 三条可选深入路线。</span>
+    <span class="l-meta">20 分钟 · 前置：第 1–7 课</span>
+  </li>
+</ol>
+
+<h2>速查卡（长期回看用）</h2>
+
+<p>课程很少会重读，速查卡会。三张，为打印与快速定位优化：</p>
+
+<div class="table-wrap">
+<table>
+<thead><tr><th>速查卡</th><th>什么时候翻它</th></tr></thead>
+<tbody>
+<tr>
+  <td><a href="./reference/订单类型与盘口.html">订单类型与盘口</a></td>
+  <td>看到 GTC/IOC/FOK/预算单，或需要确认某个订单类型的残量处置与手续费归属</td>
+</tr>
+<tr>
+  <td><a href="./reference/撮合设计不变量.html">撮合设计不变量</a></td>
+  <td>评审一个撮合方案、判断新需求该落哪层、检查一段撮合循环是否合规</td>
+</tr>
+<tr>
+  <td><a href="./reference/订单生命周期与链路.html">订单生命周期与链路</a></td>
+  <td>排查具体问题：订单处于什么状态、事件链该长什么样、resultCode 表示什么</td>
+</tr>
+</tbody>
+</table>
+</div>
+
+<h2>状态文件（学习过程可追溯）</h2>
+
+<div class="table-wrap">
+<table>
+<thead><tr><th>文件</th><th>内容</th></tr></thead>
+<tbody>
+<tr><td><a href="./MISSION.md">MISSION.md</a></td><td>为什么学、学成什么样、什么不学</td></tr>
+<tr><td><a href="./NOTES.md">NOTES.md</a></td><td>你的背景与授课偏好，供后续会话参考</td></tr>
+<tr><td><a href="./RESOURCES.md">RESOURCES.md</a></td><td>可信资源清单（含 Gaps：缺什么）</td></tr>
+<tr><td><a href="./GLOSSARY.md">GLOSSARY.md</a></td><td>规范术语表；课程里的措辞以它为准</td></tr>
+<tr><td><a href="./learning-records/">learning-records/</a></td><td>学习记录：你已确认掌握的东西、暴露过的误解</td></tr>
+</tbody>
+</table>
+</div>
+
+<h2>原始材料</h2>
+
+<p>这套课建立在 <code>learn/撮合/</code> 已有的三篇分析之上。想直接读原始文档：</p>
+
+<ul>
+<li><a href="../../learn/撮合/README.md">learn/撮合/README.md</a> —— 总目录（含全部 archify 架构图链接）</li>
+<li><a href="../../learn/撮合/01-整体概览/01-撮合系统.md">01-撮合系统.md</a> · <a href="../../learn/撮合/02-抽象模型/02-撮合抽象.md">02-撮合抽象.md</a> · <a href="../../learn/撮合/03-实现细节/03-候选集.md">03-候选集.md</a></li>
+</ul>
+
+<div class="ask-teacher">
+<strong>怎么用我：</strong>课程是骨架，真正的学习发生在你提问的时候。拿真实需求、真实设计方案、真实代码疑问来问我，比再读一遍课有用得多。<br>
+如果某一课你答错了自测题，告诉我错在哪，我会据此调整后面的讲法——这就是 <code>learning-records/</code> 存在的原因。
+</div>
+
+</div>
+<script src="./assets/course.js"></script>
+</body>
+</html>

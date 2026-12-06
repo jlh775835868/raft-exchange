@@ -1,0 +1,231 @@
+<!DOCTYPE html>
+<html lang="zh-CN" data-theme="light">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<meta name="color-scheme" content="light dark">
+<title>第 1 课 · 一笔单的全链路地图</title>
+<link rel="stylesheet" href="../assets/course.css">
+<script>
+(function () {
+  try {
+    var p = new URLSearchParams(location.search).get('theme');
+    var t = p === 'light' || p === 'dark' ? p : localStorage.getItem('course-theme');
+    if (t !== 'light' && t !== 'dark') {
+      t = window.matchMedia('(prefers-color-scheme: light)').matches ? 'light' : 'dark';
+    }
+    document.documentElement.setAttribute('data-theme', t);
+  } catch (_) {}
+})();
+</script>
+</head>
+<body>
+<div class="page">
+
+<header class="lesson-head">
+  <p class="lesson-kicker">第 1 课 / 共 8 课 · 业务地基</p>
+  <h1>一笔单的全链路地图</h1>
+  <p class="lesson-standfirst">先把「一次下单要穿过哪几段、每段为什么必须存在」弄清楚。这一课不碰代码，只建立一个能挂住后面所有细节的骨架。</p>
+  <p class="lesson-meta">
+    <span>约 20 分钟</span>
+    <span>前置：无</span>
+    <span>产出：能自己画出五段链路并说出每段的职责</span>
+  </p>
+</header>
+
+<h2>一、先建立一个直觉：交易所卖的到底是什么</h2>
+
+<p>你写过订单系统、支付系统，那些系统的核心矛盾是「一致性」和「吞吐」。交易所多了一个别的系统没有的东西：<strong>撮合的规则本身就是产品</strong>。</p>
+
+<p>两个人在同一个价位同时想买，谁先成交？价格更优的单是不是必须优先？挂了单的人会不会被插队？这些问题的答案如果今天一个样、明天另一个样，这个交易所就没有人敢用。所以交易所必须给出一个<strong>确定的、可复现的、所有参与者都信任的排序</strong>。</p>
+
+<blockquote>
+<p>这就是整门课的主线：交易所的技术难点不是「算得快」，而是<strong>「在算得足够快的同时，保证每一笔的先后顺序在全球所有副本上完全一致」</strong>。后面看到的每一个奇怪设计，基本都是为了同时满足这两条。</p>
+</blockquote>
+
+<h2>二、五段链路</h2>
+
+<pre><code>  ①          ②            ③                    ④          ⑤
+gRPC  ──▶  Raft  ──▶  Disruptor 管道  ──▶  Kafka  ──▶  行情/清算
+          （定序+复制）  ┌───────────────┐   （出站）
+                        │ G → R1 → ME → R2 │
+                        └───────────────┘</code></pre>
+
+<div class="table-wrap">
+<table>
+<thead><tr><th>段</th><th>名字</th><th>它回答什么问题</th></tr></thead>
+<tbody>
+<tr><td>①</td><td>接入（gRPC）</td><td>用户/API 发来的请求怎么变成一条内部命令</td></tr>
+<tr><td>②</td><td><strong>Raft（定序 + 复制）</strong></td><td><strong>全世界所有请求，谁先谁后？</strong></td></tr>
+<tr><td>③</td><td>执行管道 <code>G → R1 → ME → R2</code></td><td>这条命令该怎么被处理</td></tr>
+<tr><td>④</td><td>Kafka 出站</td><td>处理结果怎么变成行情和清算数据发出去</td></tr>
+<tr><td>⑤</td><td>下游</td><td>行情推送、风控监控、清算对账</td></tr>
+</tbody>
+</table>
+</div>
+
+<p>我们这门课只关心 <strong>②和③</strong>。①④⑤是标准工程活（网关、消息队列），你用 Java 的经验足够应付，而且它们不影响撮合的正确性。</p>
+
+<h2>三、为什么②必须存在：定序</h2>
+
+<p>设想没有②会怎样。两个用户同时下单，一个买、一个卖，价格刚好交叉。请求到达两台机器的时间差了几微秒，两台机器各自认为「自己先到」，于是两台机器上的订单簿演化成了两个不同的样子。</p>
+
+<p>这时候如果一台机器挂了，用户从另一台机器查自己的余额——<strong>数字对不上</strong>。这不是理论风险，这是所有分布式系统最经典的失序问题。</p>
+
+<p>Raft 的作用就一句话：<strong>把所有写请求排成一个唯一的、所有副本都认可的先后顺序</strong>。排完之后，命令变成了一条全序序列（一条日志），所有副本照着同一条日志重放，必然得到同一个结果。</p>
+
+<div class="keypoint">
+<p><strong>由此推出一条贯穿全课的硬约束：撮合必须是确定性的。</strong></p>
+<p>「确定性」的意思是：同样的初始订单簿 + 同样的一条命令，在任何机器上跑，必须得到完全一样的新订单簿和完全一样的事件序列。</p>
+<p>只要撮合里读了时钟、读了随机数、查了数据库、调了外部接口，这条保证就没了——副本之间开始分叉，而分叉的账本是不可修复的。</p>
+</div>
+
+<h2>四、为什么③要拆成四段</h2>
+
+<p>把 G / R1 / ME / R2 放在一段里做完不行吗？不行，因为四件事的<strong>分片维度不一样</strong>，而且有的必须彼此隔离。</p>
+
+<div class="table-wrap">
+<table>
+<thead><tr><th>段</th><th>干什么</th><th>为什么单独一段</th></tr></thead>
+<tbody>
+<tr><td><strong>G</strong>（分组）</td><td>给命令打批号，控制 R1/R2 的批边界；回收事件对象</td><td>需要全局单线程视角，是整条管道的节拍器</td></tr>
+<tr><td><strong>R1</strong>（准入）</td><td>查余额、算冻结、校验规则；给出「能不能进撮合」的结论</td><td><strong>按用户分片</strong>，且必须发生在撮合之前</td></tr>
+<tr><td><strong>ME</strong>（撮合）</td><td>改订单簿，产出事件链</td><td><strong>按交易对分片</strong>，且绝对不能碰钱</td></tr>
+<tr><td><strong>R2</strong>（结算）</td><td>消费事件链，真正改账户余额</td><td>要按用户归属认领事件，必须和 ME 分开</td></tr>
+</tbody>
+</table>
+</div>
+
+<h3>最关键的一条切分：ME 不碰钱</h3>
+
+<p>注意 R1 和 R2 都是<strong>按用户</strong>分片的，而 ME 是<strong>按交易对</strong>分片的。这意味着：</p>
+
+<pre><code>一个主动方和它的被动方，很可能落在<span class="hit">不同的风控分片</span> 上，
+但它们的订单簿在<span class="hit">同一个撮合分片</span> 上。</code></pre>
+
+<p>所以 ME <strong>根本不知道被动方的账户归哪个线程管</strong>。它没法自己改账——如果它硬要改，就要跨线程去访问别的分片的账户，那台机器上就会长出锁，吞吐立刻掉下来，确定性也没了。</p>
+
+<p>于是唯一的解法：<strong>ME 只产出「发生了什么事」的事件，R2 拿事件自己去认领属于自己用户的那部分</strong>。整个事件链会被所有结算分片各扫一遍，各自处理自己认得的用户。</p>
+
+<blockquote>
+<p>「撮合不改账」不是洁癖，是<strong>分片维度不对齐</strong>逼出来的必然结论。这是本课最重要的一句话，后面第 6、7 课都会回到它。</p>
+</blockquote>
+
+<h2>五、一条 GTC 限价买单的完整一生</h2>
+
+<p>现在把上面的框架跑一遍。假设 <code>uid=7</code> 的用户在 <code>BTC/USDT</code> 下了限价买单 <code>104.50 × 10</code>，GTC。</p>
+
+<pre><code>① 接入    收到下单请求，转成内部命令
+
+② Raft    这条命令拿到一个全局序号，写给所有副本
+           → 此刻起，所有副本看到的是同一份日志
+
+③ G       给命令打事件分组标记（决定它和谁算同一批）
+           → 同时把前一条命令残留的事件对象摘走、攒批回收
+
+   R1      查用户 7 的 USDT 余额够不够
+           够 → 冻结 1045，把结果状态码写成「已通过准入、可进撮合」
+           不够 → NSF（余额不足），直接结束，不进撮合
+
+   ME      按交易对算出该由哪个撮合线程处理，路由到 BTC/USDT 的订单簿
+           从最优卖价 104.50 开始，沿候选序列<span class="hit">消费前缀</span>
+           每成交一笔，往这条命令上挂一条成交事件
+           吃不完的 4 个 → 因为是 GTC，<span class="hit">挂进买盘链尾</span>
+
+   R2      拿事件链，按用户归属认领
+           主动方（用户 7，属本分片）→ 扣 USDT、收 BTC、扣主动方手续费
+           被动方 → 只有对应分片才处理，其余跳过
+           最后手续费池入账，结果状态码写成「成功」
+
+④ Kafka   成交回报、盘口变化推出去
+
+⑤ 下游    用户看到「已成交 6 个，挂单 4 个」</code></pre>
+
+<p>注意 ME 那两个动作的区别——<strong>改订单簿</strong>和<strong>产事件</strong>。它做完了这两件事就结束了，钱一分没动。</p>
+
+<h2>六、三条现在就该记住的边界</h2>
+
+<div class="ref-grid">
+  <div class="ref-card">
+    <h4>① 撮合不知道用户有没有钱</h4>
+    <ul><li>知道了就必须持有账户状态</li><li>持有账户状态就再也不能被独立重放</li></ul>
+  </div>
+  <div class="ref-card">
+    <h4>② 撮合不产生「拒绝」</h4>
+    <ul><li>它只有「没吃到」</li><li>「不能下单」是准入层的事</li></ul>
+  </div>
+  <div class="ref-card">
+    <h4>③ 撮合的输出只有事件</h4>
+    <ul><li>不返回结果对象</li><li>事件描述「过去发生了什么」，不表达意图</li></ul>
+  </div>
+</div>
+
+<p>这三条会在第 3 课被系统化成「四层模型」，现在先混个眼熟就够了。</p>
+
+<div class="quiz-set">
+  <h3>自测 · 这一课的四个点</h3>
+
+  <div class="quiz" data-answer="C">
+    <p class="quiz-q">撮合引擎（ME）不能直接修改账户余额，最根本的原因是什么？</p>
+    <ul class="quiz-options">
+      <li data-opt="A" data-why="性能确实会受影响，但那是结果不是原因；真正的问题在分片维度，不在快慢。"><span class="opt-mark">A</span><span>改账太慢，会拖垮撮合线程的吞吐能力</span></li>
+      <li data-opt="B" data-why="反过来，正是账户可能属于别的线程，才导致撮合没法自己改账。"><span class="opt-mark">B</span><span>撮合线程能直接访问所有用户的账户状态</span></li>
+      <li data-opt="C" data-why="对。撮合按交易对分片、风控按用户分片，两者不对齐，ME 不知道被动方的账户归谁管，所以只能产出事件交给 R2 认领。"><span class="opt-mark">C</span><span>撮合按交易对分片，无法确定对手方账户归谁</span></li>
+      <li data-opt="D" data-why="手续费的确是记账层算的，但这只是一个具体职责，不是结构上的根本原因。"><span class="opt-mark">D</span><span>手续费计算属于记账职责，必须在结算阶段完成</span></li>
+    </ul>
+    <div class="quiz-feedback"><span class="verdict"></span><span class="why"></span></div>
+  </div>
+
+  <div class="quiz" data-answer="A">
+    <p class="quiz-q">Raft 在整条链路里提供的最关键能力是哪一项？</p>
+    <ul class="quiz-options">
+      <li data-opt="A" data-why="对。定序之后所有副本照同一份全序日志重放，才可能得到同一个终态，这直接推导出「撮合必须确定性」。"><span class="opt-mark">A</span><span>把所有写请求排成所有副本一致的唯一顺序</span></li>
+      <li data-opt="B" data-why="复制是定序的副产品；顺序本身才是撮合正确性的前提。"><span class="opt-mark">B</span><span>把每一条命令快速复制到集群的全部副本节点</span></li>
+      <li data-opt="C" data-why="Raft 不做持久化业务数据，日志落盘是另一件事。"><span class="opt-mark">C</span><span>把订单簿的完整状态持久化到磁盘上保存</span></li>
+      <li data-opt="D" data-why="负载均衡是网关的活，与共识层无关。"><span class="opt-mark">D</span><span>把用户请求均匀分摊到各个处理线程上</span></li>
+    </ul>
+    <div class="quiz-feedback"><span class="verdict"></span><span class="why"></span></div>
+  </div>
+
+  <div class="quiz" data-answer="D">
+    <p class="quiz-q">一张 GTC 限价买单在 ME 阶段结束后，最可能处于什么状态？</p>
+    <ul class="quiz-options">
+      <li data-opt="A" data-why="账户余额恰恰是 R2 才改的，ME 结束时不碰钱。"><span class="opt-mark">A</span><span>余额已扣除，订单簿已更新，等待通知用户</span></li>
+      <li data-opt="B" data-why="订单簿的改动要经过 Raft 定序并由各副本重放，不是先攒着后面统一做。"><span class="opt-mark">B</span><span>订单簿尚未修改，改动推迟到结算阶段一起</span></li>
+      <li data-opt="C" data-why="只有 IOC 会把残量直接作废；GTC 的残量要挂进簿里等对手。"><span class="opt-mark">C</span><span>残量已被作废，因为这是限价单而不是市价单</span></li>
+      <li data-opt="D" data-why="对。ME 只做两件事：改订单簿、产事件链。残量挂进买盘链尾，钱一分没动，等 R2 认领结算。"><span class="opt-mark">D</span><span>订单簿已改并产出事件，残量挂在买盘链尾等待</span></li>
+    </ul>
+    <div class="quiz-feedback"><span class="verdict"></span><span class="why"></span></div>
+  </div>
+
+  <div class="quiz-progress"></div>
+</div>
+
+<h2>七、如果想看图</h2>
+
+<p>仓库里已有 archify 生成的可交互架构图，比文字直观，建议现在打开前两张：</p>
+
+<ul class="diagram-links">
+  <li><a href="../../../learn/撮合/01-整体概览/撮合-流水线架构.html" target="_blank" rel="noopener"><span class="d-title">撮合-流水线架构</span></a><span class="d-desc">四段处理器、两条分片路由、边界在哪。最适合配合本课第三节看。</span></li>
+  <li><a href="../../../learn/撮合/01-整体概览/撮合-下单时序.html" target="_blank" rel="noopener"><span class="d-title">撮合-下单时序</span></a><span class="d-desc">一次 GTC 限价单的全链路。第五节的文字版就是它的梗概。</span></li>
+</ul>
+
+<div class="primary-source">
+<a href="../../../learn/撮合/01-整体概览/01-撮合系统.md">原文：<code>learn/撮合/01-整体概览/01-撮合系统.md</code></a> —— 本课的全部结论都来自这份一手反推文档的第 0–4 节。它还有一份集中术语表，第 2 课会用上。<br>
+如果只想再读一个外部材料：<a href="https://raft.github.io/" target="_blank" rel="noopener">raft.github.io</a> 的「What is Raft」下面关于<strong>复制状态机</strong>的那两段，读完你就彻底明白「确定性」为什么不是可选项。
+</div>
+
+<div class="ask-teacher">
+<strong>我是你的老师，这一课哪里没接住就直接问。</strong>比如「R1 冻结了但 R2 没跑完，中间宕机怎么办」「G 的批边界到底影响什么」——这两个问题都很好，也都属于「知道边界之后自然会问出来的」。
+</div>
+
+<nav class="lesson-nav">
+  <a href="../INDEX.html"><span class="nav-label">课程首页</span>回到总目录</a>
+  <a href="./0002-订单类型与盘口.html" class="next"><span class="nav-label">下一课</span>订单类型与盘口语言</a>
+</nav>
+
+</div>
+<script src="../assets/quiz.js"></script>
+<script src="../assets/course.js"></script>
+</body>
+</html>

@@ -1,0 +1,207 @@
+<!DOCTYPE html>
+<html lang="zh-CN" data-theme="light">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<meta name="color-scheme" content="light dark">
+<title>速查 · 订单生命周期与链路</title>
+<link rel="stylesheet" href="../assets/course.css">
+<script>
+(function () {
+  try {
+    var p = new URLSearchParams(location.search).get('theme');
+    var t = p === 'light' || p === 'dark' ? p : localStorage.getItem('course-theme');
+    if (t !== 'light' && t !== 'dark') {
+      t = window.matchMedia('(prefers-color-scheme: light)').matches ? 'light' : 'dark';
+    }
+    document.documentElement.setAttribute('data-theme', t);
+  } catch (_) {}
+})();
+</script>
+</head>
+<body class="reference">
+<div class="page">
+
+<header class="lesson-head">
+  <p class="lesson-kicker">速查卡 · 03</p>
+  <h1>订单生命周期与链路</h1>
+  <p class="lesson-standfirst">一笔单从进来到出账穿过五段。这张卡把「每段负责什么、分片按什么、出错会怎样」压成一页，排查问题时按图索骥。</p>
+</header>
+
+<h2>一、全链路：五段</h2>
+
+<pre><code>gRPC  ──▶  Raft（定序 + 复制）  ──▶  Disruptor 管道  ──▶  Kafka 出站
+                                  ┌────────────────────────────┐
+                                  │  G  →  R1  →  ME  →  R2    │
+                                  └────────────────────────────┘</code></pre>
+
+<div class="table-wrap">
+<table>
+<thead><tr><th>段</th><th>处理器</th><th>职责</th><th>分片维度</th></tr></thead>
+<tbody>
+<tr><td><strong>G</strong></td><td>分组处理器（G 段）</td><td>给命令打「事件分组标记」，控制 R1/R2 的批边界；回收事件链</td><td>全局单线程</td></tr>
+<tr><td><strong>R1</strong></td><td>两段式主处理器 + 风控引擎的准入方法</td><td>资金校验、冻结；非交易命令分流</td><td>按用户 ID 分片</td></tr>
+<tr><td><strong>ME</strong></td><td>撮合路由器</td><td>路由到订单簿并撮合</td><td>按交易对分片</td></tr>
+<tr><td><strong>R2</strong></td><td>两段式从处理器 + 风控引擎的结算方法</td><td>按事件链结算，记账</td><td>按用户 ID 分片</td></tr>
+</tbody>
+</table>
+</div>
+
+<h3>装配依赖（不是线性队列）</h3>
+
+<pre><code>G ──┬──▶ J（journaling，并行支路）
+    └──▶ R1 ──▶ ME ──┬──▶ R2 ──▶ E
+                     └──────────▶ E（结果处理器）</code></pre>
+
+<ul>
+<li>R1 <strong>全部</strong>完成后才进 ME（<code>disruptor.after(procR1...)</code>）。</li>
+<li>ME 之后同时接 R2 和结果处理器 E。</li>
+<li><strong>容易看漏</strong>：R1 和 R2 是<strong>两段式的同一个分片</strong>，两段式主处理器持有从处理器引用，成群推进时主动调一次「循环推进」，把 R2 拉起来 —— R2 因此不用自己等屏障，延迟更低。</li>
+</ul>
+
+<h2>二、两条互相独立的分片路由</h2>
+
+<pre><code>撮合按交易对分片：  (symbol &amp; shardMask) == shardId    // MatchingEngineRouter
+风控按用户分片：    (uid    &amp; shardMask) == shardId    // RiskEngine
+
+两者的掩码都要求是 2 的幂</code></pre>
+
+<div class="keypoint">
+<p><strong>这两条路由不对齐，是整条链路里最重要的一条结构事实。</strong>一个主动方和它的被动方很可能落在<strong>不同风控分片</strong>上，但它们的订单簿在<strong>同一个撮合分片</strong> 上。</p>
+<p>这就是为什么撮合结果必须以<strong>事件</strong>形式交给 R2，而不能在 ME 里直接把账改掉——ME 根本不知道被动方的账户归谁管。</p>
+</div>
+
+<p>R2 处理事件时会再判一次 <code>uidForThisHandler(mte.matchedOrderUid)</code>：只有被动方所属的分片才结算被动方，其余分片跳过。整个事件链会被所有分片各扫一遍，各自认领属于自己用户的那部分。</p>
+
+<div class="sidenote">
+<strong>一处需要说准的细节</strong>：ME 并不是「只处理交易对类命令」。撮合路由器的命令入口里，交易类命令确实要先过「交易对分片判定」这道门；但 <code>RESET_FEE</code>、<code>BINARY_DATA_COMMAND</code>/<code>BINARY_DATA_QUERY</code> 这类命令不过交易对门（后者只由 <code>shardId == 0</code> 做，避免重复处理）。说「ME 按交易对分片」是针对<strong>撮合这件事</strong>而言，不是针对「ME 这个模块处理的全部命令」。
+</div>
+
+<h2>三、订单生命周期</h2>
+
+<div class="table-wrap">
+<table>
+<thead><tr><th>状态</th><th>含义</th><th>谁造成的</th></tr></thead>
+<tbody>
+<tr><td>已接收</td><td>命令进了 Raft Log，有了确定顺序</td><td>共识层</td></tr>
+<tr><td>「已通过准入、可进撮合」码</td><td>R1 校验通过、资金已冻结</td><td>R1</td></tr>
+<tr><td>撮合中</td><td>正在消费对手方候选序列的前缀</td><td>ME</td></tr>
+<tr><td>已成交 / 部分成交</td><td>产生了成交事件</td><td>ME</td></tr>
+<tr><td>挂在簿上</td><td>GTC 且有残量，成为别人未来的对手</td><td>ME</td></tr>
+<tr><td>已撤销 / 已拒绝</td><td>产生减量或拒绝事件</td><td>ME / R2</td></tr>
+<tr><td>「成功」码</td><td>结算完成，账已改</td><td>R2</td></tr>
+</tbody>
+</table>
+</div>
+
+<div class="warn">
+<p><strong><code>cmd.resultCode</code> 是跨阶段传话筒。</strong>R1 校验通过写「已通过准入、可进撮合」码，ME 只处理这个码的命令，处理完写「成功」码。所以<strong>看到「成功」码时撮合已经发生过了</strong>——调试时别把「成功」码当成「刚进来」。</p>
+</div>
+
+<h2>四、事件链：撮合的唯一输出</h2>
+
+<pre><code>cmd.matcherEvent ──▶ [REJECT] ──▶ [TRADE] ──▶ [TRADE] ──▶ null
+                        ↑
+                  总是插在链头</code></pre>
+
+<div class="table-wrap">
+<table>
+<thead><tr><th>事件</th><th>含义</th><th>关键字段</th></tr></thead>
+<tbody>
+<tr><td><strong>成交（TRADE）</strong></td><td>一笔成交已发生</td><td>对手方用户 ID / <code>matchedOrderCompleted</code> / 买方冻结参考价</td></tr>
+<tr><td><strong>拒绝（REJECT）</strong></td><td>被拒的量，总是插在链头</td><td><code>size</code> = 未成交数量</td></tr>
+<tr><td><strong>减量（REDUCE）</strong></td><td>撤单/减量释放的冻结</td><td><code>size</code> = 释放数量</td></tr>
+</tbody>
+</table>
+</div>
+
+<h3>为什么拒绝事件必须插在链头</h3>
+
+<p>因为风控结算时 <strong>拒绝 / 减量事件要先处理</strong>——先把冻结退回来，再按成交事件逐笔结算。顺序反了会算错。</p>
+
+<h3>为什么这个冻结参考价必须随事件走</h3>
+
+<p>它是买方下单时冻结用的<strong>参考价</strong>。成交后要按<strong>这个价</strong>释放冻结（不是成交价），差额退回。所以它必须随事件传给 R2，<strong>不能事后重算</strong>——重算就得重新知道「当时那个价是多少」，而那时点已经过去了。</p>
+
+<div class="sidenote">
+<strong>对象池带来的隐含时序约束</strong>：事件对象从共享对象池池化复用。代码里不是「用完立刻还」，而是由分组处理器在推进下一条命令时把残留链摘走、攒够 1024 条事件才批量还池。所以 <strong>R2 必须在整批被归还之前跑完</strong>。池化省掉了热路径分配，代价是多了一条不写在类型签名上的时间约束。
+</div>
+
+<h2>五、R2 结算：三种分支</h2>
+
+<div class="table-wrap">
+<table>
+<thead><tr><th>场景</th><th>入口</th><th>结算顺序</th></tr></thead>
+<tbody>
+<tr><td>现货</td><td><code>handleMatcherEventsExchangeSell</code> / <code>…Buy</code></td><td>先处理链头的拒绝/减量事件（退冻结）→ 逐笔结算被动方 → 用聚合量结算主动方 → 手续费入账</td></tr>
+<tr><td>合约</td><td><code>handleMatcherEventMargin</code></td><td>成交事件三步：释放挂单占用 → 平反向仓（收手续费）→ 反手开同向仓（收手续费）</td></tr>
+<tr><td>非交易</td><td>结算入口（各自子类）</td><td><code>RESET_FEE</code> / <code>INTERNAL_TRANSFER</code> / <code>REPRICE_LOAN_RATES</code></td></tr>
+</tbody>
+</table>
+</div>
+
+<h3>为什么主动方用聚合算、被动方用逐笔算</h3>
+
+<p>主动方的成交价可能<strong>跨多档</strong>，逐笔算手续费会有多次取整误差累积；而被动方每笔必须<strong>在自己那个价位上精确</strong>，否则对手方的账对不上、手续费池对不上。</p>
+
+<blockquote>
+<p>这不是风格选择，是<strong>候选序列长度</strong>带来的必然结果——主动方消费的前缀很长，被动方只贡献一个点。</p>
+</blockquote>
+
+<h2>六、R2Sync：为什么要等 R2 冲完</h2>
+
+<p>这套流水线有个天然问题：<strong>R1 读状态、R2 写状态，两者在不同批里</strong>。批边界由墙钟（按墙钟时长的批上限）或计数（按条数的批上限）决定，实时与重放走不同路径，同一条命令可能落在同批也可能异批 → <strong>各 raft 副本算出不同结果</strong>。</p>
+
+<p><code>R2Sync</code> 就是解这个的：master 逐命令记录「哪些维度的 R2 还没生效」，当一条读方命令要读某维度时，先把挂单占用的 R2 冲完再跑 R1。</p>
+
+<div class="table-wrap">
+<table>
+<thead><tr><th>维度</th><th>触发场景</th></tr></thead>
+<tbody>
+<tr><td>按交易对同步判定</td><td>读该 symbol 的最终仓位（标记价、资金费、ADL 挑对手）</td></tr>
+<tr><td>按用户+交易对同步判定</td><td>读该 (uid, symbol) 的最终仓位（reduce-only 下单、平仓）</td></tr>
+<tr><td>全局同步判定</td><td>读跨分片聚合状态（借贷利率重定价），单分片推进不够，必须独占一个分组</td></tr>
+</tbody>
+</table>
+</div>
+
+<div class="keypoint">
+<p><strong>这是本项目相对原版 exchange-core 最重要的确定性改造之一。</strong>它不是性能优化，是<strong>正确性修复</strong>：批边界随墙钟漂移，而 replay 是计数批，同一条命令在实时与重放下可能落在不同的组里——如果不显式补同步，两个副本就会算出不同的利息。</p>
+</div>
+
+<h2>七、读代码时的六个坑</h2>
+
+<ol>
+<li><code>cmd.resultCode</code> 是跨阶段传话筒，「成功」码意味着撮合已发生。</li>
+<li>同一处理器类有<strong>两份实例</strong>：<code>IFCommandProcessor</code> / <code>ADLCommandProcessor</code> / <code>FundingFeeCommandProcessor</code> 在 ME 侧和 R1/R2 侧各一份，构造时一方传 <code>eventsHelper</code>、另一方传 <code>riskEngine</code> 区分，混用会在 <code>Objects.requireNonNull</code> 处抛 <code>"matcher-stage only"</code> / <code>"R1/R2 only"</code>（见两段式命令处理器基类）。</li>
+<li><code>MOVE_ORDER</code> 会<strong>重新撮合</strong>：改价后当成主动方重新走一遍，不是简单重排队。</li>
+<li><code>ORDER_BOOK_REQUEST</code> 也在 ME 处理，但<strong>不发事件、不改账</strong>，只填 <code>cmd.marketData</code>。</li>
+<li>L2 快照<strong>不是每条都发</strong>：<code>serviceFlags &amp; 1</code> 才附盘口，由分组处理器每 10ms 打一次标记。</li>
+<li><code>FOK</code> 枚举存在但<strong>未实现</strong>，会落到 <code>default</code> 分支被拒绝。</li>
+</ol>
+
+<h2>八、相关课程</h2>
+
+<ul>
+<li><a href="../lessons/0001-一笔单的全链路.html">第 0001 课 · 一笔单的全链路地图</a></li>
+<li><a href="../lessons/0006-事件链与结算.html">第 0006 课 · 事件链与结算</a></li>
+<li><a href="../lessons/0007-并发三道闸.html">第 0007 课 · 并发三道闸与两条分片</a></li>
+<li><a href="./订单类型与盘口.html">速查 · 订单类型与盘口</a></li>
+</ul>
+
+<h2>九、外部一手材料</h2>
+
+<ul>
+<li><a href="https://martinfowler.com/articles/lmax.html" target="_blank" rel="noopener">The LMAX Architecture</a> —— 单线程业务处理器 + Disruptor + 事件溯源的原型，本仓库四段管道的业界源头。</li>
+<li><a href="https://lmax-exchange.github.io/disruptor/user-guide/" target="_blank" rel="noopener">LMAX Disruptor User Guide</a> —— Ring Buffer、SequenceBarrier、消费者依赖图。</li>
+<li><a href="https://raft.github.io/" target="_blank" rel="noopener">The Raft Consensus Algorithm</a> —— 读「复制状态机」那段，就能理解确定性为什么是硬约束。</li>
+</ul>
+
+<div class="ask-teacher">
+<strong>排查具体问题时问我。</strong>给我现象（哪条命令、哪个 resultCode、事件链长什么样），我帮你定位是 R1、ME 还是 R2 的问题。
+</div>
+
+</div>
+<script src="../assets/course.js"></script>
+</body>
+</html>

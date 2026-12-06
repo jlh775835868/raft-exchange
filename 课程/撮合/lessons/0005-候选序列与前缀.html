@@ -1,0 +1,409 @@
+<!DOCTYPE html>
+<html lang="zh-CN" data-theme="light">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<meta name="color-scheme" content="light dark">
+<title>第 5 课 · 候选序列与前缀消费</title>
+<link rel="stylesheet" href="../assets/course.css">
+<script>
+(function () {
+  try {
+    var p = new URLSearchParams(location.search).get('theme');
+    var t = p === 'light' || p === 'dark' ? p : localStorage.getItem('course-theme');
+    if (t !== 'light' && t !== 'dark') {
+      t = window.matchMedia('(prefers-color-scheme: light)').matches ? 'light' : 'dark';
+    }
+    document.documentElement.setAttribute('data-theme', t);
+  } catch (_) {}
+})();
+</script>
+</head>
+<body>
+<div class="page">
+
+<header class="lesson-head">
+  <p class="lesson-kicker">第 5 课 / 共 8 课 · 设计与取舍</p>
+  <h1>候选序列与前缀消费</h1>
+  <p class="lesson-standfirst">上一课看的是「订单簿长什么样」，这一课看「撮合到底在什么上面做运算」。一句话：撮合是在一条有序序列上消费满足价格约束的最长前缀——不是「遍历订单簿找能成交的单」。</p>
+  <p class="lesson-meta">
+    <span>约 25 分钟 · 全课最核心的一节</span>
+    <span>前置：第 4 课</span>
+    <span>产出：能说出三种停机原因，并解释被动方残量为什么必须留在链头</span>
+  </p>
+</header>
+
+<h2>一、换个说法：不是「找」，是「消费前缀」</h2>
+
+<pre><code>旧说法（错）：遍历订单簿，找出所有能成交的订单
+新说法（对）：在一个按优先级全序排列的<span class="hit">候选序列</span>上，
+             消费满足价格约束的<span class="hit">最长前缀</span></code></pre>
+
+<p>三个词各自都有分量：</p>
+
+<div class="ref-grid">
+  <div class="ref-card">
+    <h4>候选序列</h4>
+    <p>有确定顺序的对手方订单序列，<strong>不是一个无序集合</strong>。集合丢了顺序，而撮合的全部语义都建立在顺序上。</p>
+  </div>
+  <div class="ref-card">
+    <h4>有序</h4>
+    <p>按（价格优先，时间优先）排好，任意两个订单都能比出先后，不存在平局。这是能「取前缀」的前提。</p>
+  </div>
+  <div class="ref-card">
+    <h4>前缀</h4>
+    <p>从头部开始、连续、不被中断的一段。<strong>跳过任何一个元素，剩下就不是前缀了。</strong></p>
+  </div>
+</div>
+
+<blockquote>
+<p>「消费前缀」这个说法比「候选集」精确得多。实际操作确实是从链头沿 <code>prev</code> 遍历，但<strong>遍历只是手段，前缀是边界</strong>：循环会在三种情况下提前停下，走到哪里停下，走过的那一段就是前缀。</p>
+</blockquote>
+
+<h2>二、一张 BUY 单的候选序列</h2>
+
+<pre><code>我的指令：限价买入，限价 104.60
+
+候选序列 = 卖盘链的前缀（从最优卖价开始）
+
+  104.50 · 档内最早挂的单   ← bestAskOrder，链头
+  104.50 · 次早挂的单
+  104.50 · 最新挂的单       ← 这一档的 tail
+  104.60 · 该档最早挂的单   ← 还在限价内，可以吃
+  104.60 · 该档最新挂的单
+  ───────── 限价边界 104.60 ─────────
+  104.70 · …               ← 越过限价，<span class="hit">不可成交</span>
+  104.80 · …
+
+沿 prev 方向一路走下去，遇到边界就停。</code></pre>
+
+<h2>三、两条链的关系：面对面，但不由链互相撮合</h2>
+
+<p>这里有个特别容易推错的点。看到「买盘链和卖盘链面对面」，直觉会认为撮合是<strong>两条链在互相作用</strong>、需要同时遍历两边。实际不是：</p>
+
+<pre><code>卖盘链  bestAskOrder → 104.50 → 104.50 → 104.60 → 104.70 ...
+买盘链  bestBidOrder → 104.40 → 104.40 → 104.30 → 104.20 ...</code></pre>
+
+<div class="keypoint">
+<p><strong>撮合不是链与链之间的互动，而是「一条命令沿对手方那条链消费前缀」。</strong></p>
+<p>被消费的那侧在链上，是<strong>被动方</strong>（被动方）；发出命令的那侧<strong>不在任何链上</strong>，是<strong>主动方</strong>（主动方）。吃完之后若有余量，主动方才可能挂到自己那侧的链尾。</p>
+<p>所以代码里只有<strong>一次遍历，方向单向</strong>。如果理解成「两条链相互撮合」，就会推出错误结论：以为要同时遍历两条链，以为买卖双方地位对等。</p>
+</div>
+
+<h3>一个订单在某时刻只会在一条链上</h3>
+
+<pre><code>1. 刚进来 → 去<span class="hit">卖盘链</span>上找对手成交，此刻它只是个待处理的命令，不在任何链上
+2. 吃满了 → 结束，不进入任何链
+3. 没吃满且是 GTC → 挂到<span class="hit">买盘链队尾</span>，成为别人未来的对手
+   （IOC 更简单：没吃满直接撤销，不进买盘链）</code></pre>
+
+<h2>四、三种停机原因，加一个预算特例</h2>
+
+<pre><code>价格边界：下一张对手单的价格已经不满足限价
+数量边界：主动方吃满了，没有余量
+预算边界：预算单剩余预算买不起下一个单位（<span class="hit">仅预算单</span>）</code></pre>
+
+<p>前两个是<strong>静态的</strong>——看一眼订单簿和自己的指令就能算出理论上能吃到哪。预算边界是预算单专有的第三个约束。</p>
+
+<h3>「吃到一半的对手」不是独立的停机原因</h3>
+
+<p>因为每笔成交量取双方余量的较小值：</p>
+
+<pre><code>本笔量 = min(主动方剩余, 被动方.size - 被动方.filled)</code></pre>
+
+<p>所以<strong>每成交一笔，至少有一方被清零</strong>。只有两种可能：</p>
+
+<pre><code>本笔量 == 被动方余量 → 被动方吃完 ✓ → 继续往后走
+本笔量 == 主动方余量 → 主动方吃满（剩余量归零）→ <span class="hit">停</span></code></pre>
+
+<p>第二种情况里，「被动方没吃完」和「主动方剩余量为零」<strong>是同一件事的两种说法</strong>，不是两个并列的原因。主动方都没量了，谈不上再吃谁。</p>
+
+<h3>那 <code>break</code> 到底在守什么</h3>
+
+<p>它守的不是「本次别跳过」，而是<strong>「残量必须留在链头」</strong>。停在没吃完的被动方上时，指针还指着它，它带着残量继续当最优挂单，成为<strong>下一个</strong>命令的起点。</p>
+
+<pre><code>   [单B] 主动方吃满，B 剩一半 → 指针停在 B
+   [单C] 比 B 挂得晚，原地不动
+
+   下一个买单进来，从 B 的残量开始吃 —— 时间优先保住了</code></pre>
+
+<p>如果把顺序写反（先把指针跳到下一张，再判断是否吃完），B 的残量就被越过了：它的位置让给了 C，<strong>而这笔撮合本身看起来没有任何异常</strong>。错误要等到下一个命令才暴露，且不可复现。</p>
+
+<div class="keypoint">
+<p><strong>这行代码看起来像性能优化（少走一步），实际是正确性约束。</strong>它让「前缀必须连续」这件事在<strong>命令与命令之间</strong>也成立，而不只是单次撮合内部。</p>
+</div>
+
+<h2>五、三种读法，同一个序列</h2>
+
+<h3>先说场景：什么时候会出现「只看不吃」</h3>
+
+<p>日常撮合只用到一种读法——<strong>消费</strong>。GTC 和 IOC 都是直接吃，吃到哪算哪。</p>
+
+<p>真正需要「先看后吃」的，只有一类订单：<strong>不允许部分成交的订单</strong>。</p>
+
+<pre><code>客户：我要买 10 个，<span class="hit">要么全给我，要么一个都别成交</span>
+卖盘：只有 6 个
+
+普通 IOC 的处理：成交 6 个，剩 4 个撤销 → 客户拿到 6 个他不想要的半成品
+FOK 的处理：    <span class="hit">一个都不成交</span>，整单拒绝</code></pre>
+
+<p>问题来了：<strong>系统怎么在动手之前就知道「凑不齐」？</strong></p>
+
+<p>两条路，代价差很远：</p>
+
+<pre><code>路线甲：先吃，发现不够再回滚
+        吃到 6 个 → 发现差 4 个 → 反向记账、反向发事件、把 6 个退回去
+        ✗ 事件链是只追加的，回滚等于引入「反向事件」，账务层要能理解「撤销」
+        ✗ 回滚过程本身可能出错，出错就是资金事故
+
+路线乙：先看，确认够再吃
+        沿链只读地走一遍 → 累计 6 个 &lt; 10 → 不够 → 直接拒绝，什么都不用做
+        ✓ 零副作用，拒绝就是拒绝
+        ✗ 多走一遍链（但这一遍几乎不耗时）</code></pre>
+
+<p><strong>路线乙就是「预览读法」。</strong>它的存在不是为了快，是为了<strong>让「不动」成为一个可用的选项</strong>。有了只读预演，系统才有「犹豫」的能力。</p>
+
+<h3>三种读法分别在什么场景用</h3>
+
+<div class="table-wrap">
+<table>
+<thead><tr><th>读法</th><th>触发它的订单</th><th>它要回答的问题</th><th>在哪停</th><th>改状态吗</th></tr></thead>
+<tbody>
+<tr><td><strong>预览</strong></td><td>FOK（全有或全无）</td><td>「数量凑得齐吗？」</td><td>凑够我要的量，或走到链尾</td><td>否</td></tr>
+<tr><td><strong>估价</strong></td><td><code>FOK_BUDGET</code>（预算封顶 + 全有或全无）</td><td>「吃满这些要花多少钱？超预算吗？」</td><td>凑够量，或走到链尾</td><td>否</td></tr>
+<tr><td><strong>消费</strong></td><td>GTC、IOC、以及前面两者通过之后</td><td>「按顺序把能吃的吃掉，账怎么记」</td><td>吃满、无单、或不交叉</td><td><strong>是</strong></td></tr>
+</tbody>
+</table>
+</div>
+
+<p>三个场景逐一展开：</p>
+
+<div class="ref-grid">
+  <div class="ref-card">
+    <h4>① 预览 —— 数量够不够</h4>
+    <pre><code>要买 8 个，卖盘 3 + 5
+卖1 有 3 → 累计 3，不够
+卖2 有 5 → 累计 8，够了 → 停
+
+结论：能全额，转去「消费」
+全程没动过任何一个字节</code></pre>
+  </div>
+  <div class="ref-card">
+    <h4>② 估价 —— 钱够不够</h4>
+    <pre><code>要买 8 个，预算上限 900
+卖1 价 100 × 3 = 300，还差 5 个
+卖2 价 101 × 5 = 505，凑满
+合计 805 ≤ 900 → 通过
+
+若客户预算 800：805 &gt; 800 → 整单拒绝
+同样全程只读</code></pre>
+  </div>
+  <div class="ref-card">
+    <h4>③ 消费 —— 真正动手</h4>
+    <pre><code>要买 4 个，卖盘 3 + 5
+卖1 价 100 → 成交 3，桶清空
+卖2 价 101 → 成交 1，剩 4
+停（自己吃满了）
+
+改 4 处：双方 filled、桶 volume、
+并往事件链挂成交事件</code></pre>
+  </div>
+</div>
+
+<h3>为什么必须是「同一个序列」</h3>
+
+<p>FOK 的正确性依赖一个前提：<strong>预览看到的盘口，和消费时吃到的盘口，是同一个</strong>。</p>
+
+<pre><code>预览：沿链走到第 3 档，确认凑得满 8 个
+消费：重新从链头开始吃 → 必须也吃到第 3 档才凑满
+
+若两次走的不是同一条链、或顺序不同：
+预览说「够」→ 消费实际只吃到 7 个 → FOK 部分成交 → <span class="hit">语义被破坏</span></code></pre>
+
+<p>所以这三个函数虽然各自独立，但<strong>遍历的方向、顺序、起点必须完全一致</strong>——它们都从 <code>bestAskOrder</code> / <code>bestBidOrder</code> 出发，都沿 <code>makerOrder.prev</code> 推进。</p>
+
+<div class="keypoint">
+<p><strong>这不是代码复用，是语义契约。</strong>三个函数任何一个改了遍历方式，FOK 的原子性立刻失效，而且<strong>测试很难发现</strong>——需要一个「预览时够、消费时不够」的竞态才暴露。</p>
+</div>
+
+<h3>本仓库的实际对应</h3>
+
+<pre><code>预览 + 估价  合并为 预算试算（<span class="cmt">checkBudgetToFill</span>）
+消费          即时撮合（<span class="cmt">tryMatchInstantly</span>）
+预算消费      带预算的即时撮合（<span class="cmt">tryMatchInstantlyWithBudget</span>）
+
+三者都沿同一个指针方向（<span class="cmt">makerOrder.prev</span>）推进 —— 走的是同一个序列。</code></pre>
+
+<div class="warn">
+<p><strong>注意「预览」和「估价」在本仓库合并成了一个函数。</strong>因为普通 <code>FOK</code> 并未实现（<code>newOrder</code> 的 <code>switch</code> 里只有 <code>FOK_BUDGET</code>，<code>FOK</code> 掉进 <code>default</code> 被拒绝），所以「只判数量够不够」这条纯预览路径<strong>只存在于概念里</strong>。</p>
+<p>实际唯一的只读函数 <code>checkBudgetToFill</code> 同时干两件事：用返回值报「要花多少钱」，用 <code>Long.MAX_VALUE</code> 报「根本凑不齐」。<strong>它在概念上是两种读法，在代码里是一个循环。</strong></p>
+</div>
+
+<h2>六、用这个抽象能解释四件事</h2>
+
+<div class="ref-grid">
+  <div class="ref-card">
+    <h4>① 为什么改价要先摘出订单簿</h4>
+    <p>候选序列是「<strong>当前订单簿的视图</strong>」。改价后我的限价变了，价格边界跟着变——等于<strong>换了一个序列</strong>。旧序列上的任何中间状态都失效，所以必须先摘出来，改完价在新序列上重新消费。</p>
+  </div>
+  <div class="ref-card">
+    <h4>② 为什么事件总量必然守恒</h4>
+    <p>消费的总量 = 已消费前缀的量 + 残量。这是序列结构的<strong>直接推论</strong>，不是实现碰巧做到的。所以「事件 size 之和 = 输入 size」可以当自检不变量。</p>
+  </div>
+  <div class="ref-card">
+    <h4>③ 为什么手续费要分两种算法</h4>
+    <p>主动方的成交可能跨多个价位，<strong>序列很长</strong>，逐笔算会累积取整误差，所以用均价聚合计一次。被动方每笔必须在自己的价位上精确。</p>
+    <p>这不是风格选择，是序列长度带来的必然结果。</p>
+  </div>
+  <div class="ref-card">
+    <h4>④ 为什么「跳过」是错的</h4>
+    <p>跳过序列中间某个元素，就不再是「前缀」。<strong>前缀的定义是连续的。</strong>一旦允许跳过，序列结构崩塌，所有基于它的性质（守恒、可重放、状态哈希一致）全部失效。</p>
+  </div>
+</div>
+
+<h2>七、反过来说：什么不是候选序列</h2>
+
+<div class="table-wrap">
+<table>
+<thead><tr><th>常见误解</th><th>实际情况</th></tr></thead>
+<tbody>
+<tr><td>「所有可能成交的订单」</td><td>只包含某一侧的订单（买单看卖盘），且只有<strong>前缀内</strong>的部分会被触及；后缀里的订单从不参与运算</td></tr>
+<tr><td>「最优价那一档」</td><td>单档只是一个<strong>特殊的短序列</strong>，跨越多档是常态</td></tr>
+<tr><td>「可以随机访问的集合」</td><td>它有顺序，且<strong>只能从头往后走</strong>。这决定了撮合无法并行——不能把序列拆成两段同时消费，因为前缀边界依赖前面消费的结果</td></tr>
+<tr><td>「持久化结构」</td><td>候选序列是<strong>运行时视图</strong>，由订单簿的链表结构直接提供，不单独存储</td></tr>
+</tbody>
+</table>
+</div>
+
+<div class="warn">
+<p><strong>「不能并行」这条最容易被忽视，也最有后果。</strong>因为前缀边界依赖前面的消费结果，你无法把「吃 10 个」拆成「两个线程各吃 5 个」。这不是实现懒，是<strong>语义决定的结构限制</strong>——也直接解释了第 7 课要讲的「为什么一本订单簿必须绑一个线程」。</p>
+</div>
+
+<h2>八、消费完之后：停机原因 ≠ 残量处置</h2>
+
+<p>这里有个特别容易混淆的点：<strong>「为什么没吃完」和「没吃完怎么办」是两件彼此独立的事。</strong></p>
+
+<div class="table-wrap">
+<table>
+<thead><tr><th>停机原因（为什么没吃完）</th><th>含义</th></tr></thead>
+<tbody>
+<tr><td>价格边界</td><td>下一张对手单价格超出限价，市场没量或不交叉，有残量</td></tr>
+<tr><td>序列耗尽</td><td>链走到头了，市场没量，有残量</td></tr>
+<tr><td>主动方吃满</td><td>成交量的较小值取到了主动方的余量。<strong>此刻被动方可能还剩一半</strong>——这是同一件事的另一种说法，不是独立原因</td></tr>
+<tr><td>预算买不起下一个单位</td><td>预算单特有，有残量。<strong>唯一可能双方同时有残量的情况</strong></td></tr>
+</tbody>
+</table>
+</div>
+
+<div class="table-wrap">
+<table>
+<thead><tr><th>残量处置（怎么办）</th><th>由谁决定</th></tr></thead>
+<tbody>
+<tr><td>GTC → 挂进订单簿，成为别人的候选</td><td rowspan="3"><strong>只看订单类型</strong></td></tr>
+<tr><td>IOC → 撤销，发拒绝事件</td></tr>
+<tr><td>预算单 → 撞到预算就停，剩余发拒绝事件</td></tr>
+</tbody>
+</table>
+</div>
+
+<blockquote>
+<p><strong>停机原因决定了「为什么没吃完」，订单类型决定了「没吃完怎么办」。</strong>两件事彼此独立，不要把它们混成一个判断分支。</p>
+</blockquote>
+
+<h2>九、一次完整的吃单循环（伪代码）</h2>
+
+<pre><code>对手方 = 对手方最优挂单（<span class="cmt">bestAskOrder / bestBidOrder</span>）
+若对手方为空或价格不满足限价 → 直接返回（不成交）
+剩余量 = 主动方.size - 主动方.filled
+
+while 对手方 != null && 剩余量 &gt; 0 && 价格仍在限价内:
+    本笔量 = min(剩余量, 对手方.size - 对手方.filled)
+    累加双方的已成交量、已成交金额
+    该档总剩余量 -= 本笔量
+    发成交事件（挂到事件链尾部）
+    if 对手方<span class="hit">未吃完</span>: break    ← 关键，不能跨越（<span class="cmt">!makerCompleted</span>）
+    if 对手方吃完: 从订单号索引摘除、对象还池
+        if 它是本档最后一单: 删空该档
+    对手方 = 对手方.prev
+
+循环结束后：把最后那个对手方的 next 置空（<span class="cmt">makerOrder.next = null</span>）
+        维持「链头最优单的 next 必为 null」这条不变量</code></pre>
+
+<p>第 4 课讲过 <code>next = null</code> 的原因：<code>next</code> 指向更优方向，撮合过程中已经不需要它，置空是为了保持不变量，<code>validateInternalState()</code> 会检查。</p>
+
+<div class="quiz-set">
+  <h3>自测 · 这一课是分水岭</h3>
+
+  <div class="quiz" data-answer="A">
+    <p class="quiz-q">买单吃满自己的量时，某个被动方还剩一半。代码在这一步就 <code>break</code>，它真正保护的是什么？</p>
+    <ul class="quiz-options">
+      <li data-opt="A" data-why="对。此刻指针仍指着这张剩一半的单，它带着残量留在链头，成为下一个命令的起点。若顺序写反（先跳指针再判断），残量就被越过，本次撮合看不出异常，下一个命令才暴露，且不可复现。"><span class="opt-mark">A</span><span>残量必须留在链头，作为下一个命令的起点</span></li>
+      <li data-opt="B" data-why="时间优先确实是底层原则，但这次主动方的量已经归零，压根不会再去吃下一张，谈不上跳过。这个说法把结果说成了原因。"><span class="opt-mark">B</span><span>因为跳过它会去吃更晚挂的单，破坏时间优先</span></li>
+      <li data-opt="C" data-why="性能不是原因。这个 break 反而少走了一步，但那是副产品；真正的原因是正确性。"><span class="opt-mark">C</span><span>因为继续往后走会拖慢撮合的整体处理速度</span></li>
+      <li data-opt="D" data-why="它确实还有量，但主动方已经没量了，双方都不可能再成交。停下不是因为对手有多少量。"><span class="opt-mark">D</span><span>因为这张被动方剩下的量还足够继续成交</span></li>
+    </ul>
+    <div class="quiz-feedback"><span class="verdict"></span><span class="why"></span></div>
+  </div>
+
+  <div class="quiz" data-answer="A">
+    <p class="quiz-q">FOK 单为什么必须存在「预览」和「消费」两套读法，且必须走同一个序列？</p>
+    <ul class="quiz-options">
+      <li data-opt="A" data-why="对。预览不改状态，用来确认能否全额；若两套读法走的不是同一序列，预览结论与实际执行可能不一致，原子性立即失效。"><span class="opt-mark">A</span><span>预览与消费若不同序列，原子性就失去保证</span></li>
+      <li data-opt="B" data-why="性能不是原因；事实上预览多走一遍序列反而更慢，是为了语义正确才付出这个代价。"><span class="opt-mark">B</span><span>两套读法能让撮合的整体吞吐量显著提升</span></li>
+      <li data-opt="C" data-why="预览是只读的，不产生任何事件，因此与「回滚事件」无关。"><span class="opt-mark">C</span><span>预览读法能生成事件，供后续回滚时使用</span></li>
+      <li data-opt="D" data-why="两套读法服务于同一类指令（FOK），与市价/限价之分无关；关键是它们必须遍历同一个候选序列。"><span class="opt-mark">D</span><span>两套读法分别服务于市价单和限价单两类</span></li>
+    </ul>
+    <div class="quiz-feedback"><span class="verdict"></span><span class="why"></span></div>
+  </div>
+
+  <div class="quiz" data-answer="B">
+    <p class="quiz-q">为什么主动方的手续费可以用「聚合均价算一次」，被动方却必须逐笔算？</p>
+    <ul class="quiz-options">
+      <li data-opt="A" data-why="两者费率通常不同，但这只解释「费率不同」，不解释「为什么算法不同」。"><span class="opt-mark">A</span><span>因为主动方和被动方的手续费率本身就不相同</span></li>
+      <li data-opt="B" data-why="对。主动方消费的前缀很长、可能跨多档，逐笔算会累积取整误差；被动方只在自己那个价位精确计一次，必须精确否则对手账对不上。"><span class="opt-mark">B</span><span>主动方可能跨多档，逐笔算会累积取整误差</span></li>
+      <li data-opt="C" data-why="两者理论上都可以逐笔算，问题是误差累积；这是精度约束不是能力约束。"><span class="opt-mark">C</span><span>因为系统只能为主动方保存聚合后的成交金额</span></li>
+      <li data-opt="D" data-why="两边都必须遵守同样的结算约束，这条差异来自序列长度而非规则豁免。"><span class="opt-mark">D</span><span>因为被动方享有规则豁免，可以不遵守结算约束</span></li>
+    </ul>
+    <div class="quiz-feedback"><span class="verdict"></span><span class="why"></span></div>
+  </div>
+
+  <div class="quiz" data-answer="D">
+    <p class="quiz-q">「停机原因」与「残量处置」的关系是？</p>
+    <ul class="quiz-options">
+      <li data-opt="A" data-why="反过来了：停机原因是原因，处置方式是结果，两者不是同一个判断。"><span class="opt-mark">A</span><span>停机原因决定残量处置，二者是同一个判断</span></li>
+      <li data-opt="B" data-why="订单类型确实决定处置，但它并不决定「为什么没吃完」。"><span class="opt-mark">B</span><span>订单类型决定停机原因，处置方式则是固定的</span></li>
+      <li data-opt="C" data-why="两者互不推导，正因独立才需要分开建模，否则代码会出现错误的分支耦合。"><span class="opt-mark">C</span><span>二者可以互相推导，所以合并成一个分支即可</span></li>
+      <li data-opt="D" data-why="对。停机原因回答「为什么没吃完」，订单类型回答「没吃完怎么办」，两件事彼此独立，必须分开判断。"><span class="opt-mark">D</span><span>二者彼此独立，各自回答一个不同的问题</span></li>
+    </ul>
+    <div class="quiz-feedback"><span class="verdict"></span><span class="why"></span></div>
+  </div>
+
+  <div class="quiz-progress"></div>
+</div>
+
+<h2>十、一手材料与图</h2>
+
+<div class="primary-source">
+<a href="../../../learn/撮合/03-实现细节/03-候选集.md">原文：<code>learn/撮合/03-实现细节/03-候选集.md</code></a> —— 本课几乎逐节对应这篇。特别推荐第 4 节（三种读法）和第 8 节（用这个抽象解释四件事），写得比本课更密。<br>
+外部补一课：<a href="https://global.oup.com/academic/product/trading-and-exchanges-9780195144703" target="_blank" rel="noopener">Larry Harris《Trading and Exchanges》</a> 第 6 章「Order-Driven Market Mechanisms」——从市场微观结构角度讲为什么价格优先+时间优先是主流，以及 pro-rata 等替代规则的存在。不用通读，这一章就够。
+</div>
+
+<ul class="diagram-links">
+  <li><a href="../../../learn/撮合/03-实现细节/候选集-序列模型.html" target="_blank" rel="noopener"><span class="d-title">候选集-序列模型</span></a><span class="d-desc">序列结构、三种读法、前缀边界。本课的核心图。</span></li>
+  <li><a href="../../../learn/撮合/03-实现细节/撮合-具体流程.html" target="_blank" rel="noopener"><span class="d-title">撮合-具体流程</span></a><span class="d-desc">一次吃单循环的完整走向。第九节伪代码的可视版。</span></li>
+</ul>
+
+<div class="ask-teacher">
+<strong>这一课是全课最难的，卡住很正常。</strong>最好的验证方式：你自己编一个盘口（比如 3 个价位、5 张单），然后手算一张 IOC 买单的完整消费过程，把每步的 <code>remaining</code>、<code>tradeSize</code>、以及在哪停下都写出来，贴给我对答案。
+</div>
+
+<nav class="lesson-nav">
+  <a href="./0004-订单簿为什么快.html"><span class="nav-label">上一课</span>订单簿为什么取最优档是 O(1)</a>
+  <a href="./0006-事件链与结算.html" class="next"><span class="nav-label">下一课</span>事件链与结算</a>
+</nav>
+
+</div>
+<script src="../assets/quiz.js"></script>
+<script src="../assets/course.js"></script>
+</body>
+</html>

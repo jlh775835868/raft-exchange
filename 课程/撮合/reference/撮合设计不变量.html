@@ -1,0 +1,258 @@
+<!DOCTYPE html>
+<html lang="zh-CN" data-theme="light">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<meta name="color-scheme" content="light dark">
+<title>速查 · 撮合设计不变量</title>
+<link rel="stylesheet" href="../assets/course.css">
+<script>
+(function () {
+  try {
+    var p = new URLSearchParams(location.search).get('theme');
+    var t = p === 'light' || p === 'dark' ? p : localStorage.getItem('course-theme');
+    if (t !== 'light' && t !== 'dark') {
+      t = window.matchMedia('(prefers-color-scheme: light)').matches ? 'light' : 'dark';
+    }
+    document.documentElement.setAttribute('data-theme', t);
+  } catch (_) {}
+})();
+</script>
+</head>
+<body class="reference">
+<div class="page">
+
+<header class="lesson-head">
+  <p class="lesson-kicker">速查卡 · 02</p>
+  <h1>撮合设计不变量</h1>
+  <p class="lesson-standfirst">这一张是「评审用」的卡：拿到任何一个撮合方案，逐条对照，破哪条、会出什么事，都写在旁边。设计评审时比读代码快。</p>
+</header>
+
+<h2>一、核心契约：一行公式</h2>
+
+<pre><code>match : (Book, Command) → (Book', Events)</code></pre>
+
+<p>「纯」由四条约束构成，缺一条就不成立：</p>
+
+<div class="ref-grid">
+  <div class="ref-card">
+    <h4>① 不读时钟</h4>
+    <ul>
+      <li>所有时间来自 <code>Command.timestamp</code></li>
+      <li>订单簿内部一次都不调 <code>System.nanoTime()</code></li>
+    </ul>
+  </div>
+  <div class="ref-card">
+    <h4>② 不读外部状态</h4>
+    <ul>
+      <li>不查余额、不查仓位、不查行情</li>
+      <li>一旦查了，就必须持有账户状态，重放立刻失效</li>
+    </ul>
+  </div>
+  <div class="ref-card">
+    <h4>③ 不写外部状态</h4>
+    <ul>
+      <li>不扣款、不发网络包、不写盘</li>
+      <li>输出只有事件链，别的都不许碰</li>
+    </ul>
+  </div>
+  <div class="ref-card">
+    <h4>④ 确定性</h4>
+    <ul>
+      <li>同一 (Book, Command) 必得同一 (Book', Events)</li>
+      <li><strong>这条是根</strong>，前三条都是它的子集</li>
+    </ul>
+  </div>
+</div>
+
+<blockquote>
+<p><strong>确定性不是性能优化，是正确性修复。</strong>撮合状态机要在多个副本上重放同一份日志。只要有任何一个非确定来源——时钟、随机数、哈希序、外部查询——副本之间就会分叉，而分叉的账本比慢的账本严重得多。</p>
+</blockquote>
+
+<h2>二、必须维持的不变量</h2>
+
+<h3>账本类</h3>
+
+<div class="table-wrap">
+<table>
+<thead><tr><th>不变量</th><th>含义</th><th>破掉的后果</th></tr></thead>
+<tbody>
+<tr><td><strong>价格优先</strong></td><td>买单从最低卖价吃起，卖单从最高买价吃起</td><td>成交价劣于市场最优价，用户被无故损失</td></tr>
+<tr><td><strong>时间优先</strong></td><td>同价位内，先进入的先成交</td><td>后挂单插队，撮合不可复现</td></tr>
+<tr><td><strong>不跨越</strong></td><td>对手方未吃完时不得跳过它去吃更差的价位</td><td>等价于破坏了时间优先</td></tr>
+</tbody>
+</table>
+</div>
+
+<h3>状态类</h3>
+
+<div class="table-wrap">
+<table>
+<thead><tr><th>不变量</th><th>含义</th><th>破掉的后果</th></tr></thead>
+<tbody>
+<tr><td><strong>量守恒</strong></td><td>所有事件 size 之和 = 输入 size（成交＋撤销＋拒绝）</td><td>有钱凭空出现或消失，对账必炸</td></tr>
+<tr><td><strong>无隐式创建</strong></td><td>撮合不产生新订单，只消费已有订单</td><td>凭空多出流动性，账本不可信</td></tr>
+<tr><td><strong>已成交不可逆</strong></td><td>成交一旦产生事件，不能被同一命令撤回</td><td>事件链与终态矛盾，结算层无可适从</td></tr>
+</tbody>
+</table>
+</div>
+
+<h3>确定性类</h3>
+
+<div class="table-wrap">
+<table>
+<thead><tr><th>不变量</th><th>含义</th><th>破掉的后果</th></tr></thead>
+<tbody>
+<tr><td><strong>可重放</strong></td><td>同一命令序列作用在同一初始状态，必得同一终态</td><td>副本分叉，恢复后账目不同</td></tr>
+<tr><td><strong>状态可摘要</strong></td><td>订单簿要能算出<strong>与实现无关</strong>的状态哈希</td><td>无法低成本确认副本是否分叉</td></tr>
+</tbody>
+</table>
+</div>
+
+<div class="keypoint">
+<p><strong>「状态哈希必须与实现无关」是抽象被真正检验的地方。</strong>本仓库有两种订单簿实现：生产用订单簿实现（ART 树 + 链表 + 对象池）和朴素实现（<code>TreeMap</code> 按价位索引 + 每档一个 <code>LinkedHashMap</code>）。测试里一边跑生产实现、一边跑 Naive，跑 <strong>10 万条命令</strong>，<strong>每 100 条比对一次状态哈希</strong>。如果某个实现违反了不变量，最迟 100 条命令内就会红。</p>
+</div>
+
+<h2>三、四层边界：谁能知道什么</h2>
+
+<pre><code>┌──────────────────────────────────────────┐
+│  L4  宿主层    共识 / 复制 / 分片 / 持久化  │
+├──────────────────────────────────────────┤
+│  L3  记账层    按 Events 结算：扣款、入账、手续费 │
+├──────────────────────────────────────────┤
+│  L2  准入层    校验资金与规则，冻结，写准入结论 │
+├──────────────────────────────────────────┤
+│  L1  撮合层    (Book, Command) → (Book', Events) │  ← 对上面三层一无所知
+└──────────────────────────────────────────┘
+     依赖只能向下；L1 不 import 任何 L2/L3/L4 的类型</code></pre>
+
+<h3>撮合必须不知道的事，以及为什么</h3>
+
+<div class="table-wrap">
+<table>
+<thead><tr><th>不知道的事</th><th>为什么不能知道</th></tr></thead>
+<tbody>
+<tr><td>下单人有没有钱</td><td>知道了就必须持有账户状态，就再也不能被独立重放，抽象立刻崩塌</td></tr>
+<tr><td>成交后钱怎么划</td><td>那是记账层的事；换成合约结算也不该动撮合</td></tr>
+<tr><td>命令从哪来</td><td>可能来自网关、共识日志、回放，撮合不该区分</td></tr>
+<tr><td>有几个副本、几台机器</td><td>复制与分片是宿主的事</td></tr>
+</tbody>
+</table>
+</div>
+
+<h3>哪些职责最容易被侵蚀</h3>
+
+<div class="table-wrap">
+<table>
+<thead><tr><th>被误塞进撮合的职责</th><th>真正归属</th><th>为什么不能留在撮合</th></tr></thead>
+<tbody>
+<tr><td>判断用户有没有钱</td><td>准入层</td><td>需要账户状态，破坏可重放</td></tr>
+<tr><td>冻结与解冻</td><td>准入层（冻结）+ 记账层（释放）</td><td>是资金动作，不是状态变换</td></tr>
+<tr><td>单笔最大量、价格笼子</td><td>准入层</td><td><strong>撮合没有「拒绝一个已准入命令」的语义</strong>，它只有「没吃到」</td></tr>
+<tr><td>手续费计算与取整</td><td>记账层</td><td>属于钱，不属于订单簿</td></tr>
+</tbody>
+</table>
+</div>
+
+<div class="warn">
+<p><strong>「风险限额」这条边界最常被破。</strong>很多系统会在撮合循环里加一句「若超出单笔上限则拒单」。这句话一旦进来，撮合就同时承担了「执行」和「审批」两种语义，而这个系统里只有准入层能拒绝命令。分不清这一点，后面讲事件守恒时会对不上账——因为会有一种「撮合内部产生、但不产生任何事件」的消失量。</p>
+</div>
+
+<h2>四、数据契约：进出边界的东西</h2>
+
+<h3>输入 Command</h3>
+
+<pre><code>Command {
+  orderId      : 幂等键，同一 ID 重复到达必须可识别
+  orderType    : GTC | IOC | FOK | BUDGET 变体
+  action       : BID | ASK
+  price        : 限价，或预算单的总预算上限
+  size         : 数量，或预算单的数量上限
+  timestamp    : <span class="hit">唯一允许的时间来源</span>
+  holdPrice    : 准入层冻结时的参考价（成交后按它释放）
+  spec         : 该交易对的规则快照
+}</code></pre>
+
+<p>三个最容易被忽略、但必须有的字段：</p>
+
+<ul>
+<li><code>orderId</code> —— 没有幂等键，重放就无法识别重复命令。</li>
+<li><code>timestamp</code> —— 没有它，撮合会去读时钟，确定性立刻丢掉。</li>
+<li><code>holdPrice</code> —— 没有它，结算层无法算「该释放多少冻结」。<strong>它看起来像记账细节，但必须由撮合随事件原样传出</strong>：冻结是准入层按当时判断做的，撮合只是执行者，无权重算。</li>
+</ul>
+
+<h3>输出 Event</h3>
+
+<pre><code>Event {
+  kind          : TRADE | REDUCE | REJECT
+  size          : 本次涉及数量
+  price         : 成交价（TRADE 时）
+  makerOrderId  : 对手方 ID（TRADE 时）
+  makerDone     : 对手方是否就此结束
+  holdPrice     : 原样透传的冻结参考价
+}</code></pre>
+
+<p>三条语义约定：</p>
+
+<ol>
+<li><strong>成交事件（TRADE）表示「成交已发生」</strong>，不是「请成交」。事件是事实，不是命令。</li>
+<li><strong>顺序有意义</strong>：同价位的多笔成交必须保持撮合顺序；拒绝（REJECT）/ 减量（REDUCE）事件在链头优先处理。</li>
+<li><strong>数量守恒</strong>：所有事件 size 之和 = 输入 size。</li>
+</ol>
+
+<h2>五、评审清单（可直接拿去用）</h2>
+
+<div class="ref-grid">
+  <div class="ref-card">
+    <h4>看到一个新需求，先问四句</h4>
+    <ul>
+      <li>它需要知道账户/余额吗？→ 需要就不是 L1</li>
+      <li>它会产生「拒绝」吗？→ 会就是准入层</li>
+      <li>它会改钱吗？→ 会就是记账层</li>
+      <li>它依赖时钟/随机/外部查询吗？→ 依赖就破坏确定性</li>
+    </ul>
+  </div>
+  <div class="ref-card">
+    <h4>看到一段撮合循环，查三处</h4>
+    <ul>
+      <li>对手方没吃完时，是否立即停下（不跨越）</li>
+      <li>是否只有一条单向遍历，没有回头</li>
+      <li>结束时是否补齐了指针/档尾的一致性</li>
+    </ul>
+  </div>
+  <div class="ref-card">
+    <h4>看到一个事件链，查三处</h4>
+    <ul>
+      <li>size 之和是否等于输入 size</li>
+      <li>拒绝 / 减量事件是否在链头</li>
+      <li><code>holdPrice</code> 是否原样透传，没有被重算</li>
+    </ul>
+  </div>
+  <div class="ref-card">
+    <h4>看到一处并发处理，查三处</h4>
+    <ul>
+      <li>同步边界是否就是订单簿对象本身</li>
+      <li>一本订单簿是否只归一个线程</li>
+      <li>跨分片一致性是否靠结算层补，而不是撮合层跨线程同步</li>
+    </ul>
+  </div>
+</div>
+
+<h2>六、相关课程</h2>
+
+<ul>
+<li><a href="../lessons/0003-纯函数与四层边界.html">第 0003 课 · 撮合是纯函数：四层边界</a></li>
+<li><a href="../lessons/0004-订单簿为什么快.html">第 0004 课 · 订单簿为什么取最优档是 O(1)</a></li>
+<li><a href="../lessons/0006-事件链与结算.html">第 0006 课 · 事件链与结算</a></li>
+<li><a href="../lessons/0007-并发三道闸.html">第 0007 课 · 并发三道闸与两条分片</a></li>
+<li><a href="./订单类型与盘口.html">速查 · 订单类型与盘口</a></li>
+</ul>
+
+<div class="ask-teacher">
+<strong>审查一个真实方案时，把想问的丢给我。</strong>比如「我们想加一个『自成交防护』，它该落在哪层？」——这正是这张卡最能派上用场的地方。
+</div>
+
+</div>
+<script src="../assets/course.js"></script>
+</body>
+</html>

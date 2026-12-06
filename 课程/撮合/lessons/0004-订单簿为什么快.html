@@ -1,0 +1,280 @@
+<!DOCTYPE html>
+<html lang="zh-CN" data-theme="light">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<meta name="color-scheme" content="light dark">
+<title>第 4 课 · 订单簿为什么取最优档是 O(1)</title>
+<link rel="stylesheet" href="../assets/course.css">
+<script>
+(function () {
+  try {
+    var p = new URLSearchParams(location.search).get('theme');
+    var t = p === 'light' || p === 'dark' ? p : localStorage.getItem('course-theme');
+    if (t !== 'light' && t !== 'dark') {
+      t = window.matchMedia('(prefers-color-scheme: light)').matches ? 'light' : 'dark';
+    }
+    document.documentElement.setAttribute('data-theme', t);
+  } catch (_) {}
+})();
+</script>
+</head>
+<body>
+<div class="page">
+
+<header class="lesson-head">
+  <p class="lesson-kicker">第 4 课 / 共 8 课 · 设计与取舍</p>
+  <h1>订单簿为什么取最优档是 O(1)</h1>
+  <p class="lesson-standfirst">订单簿是撮合唯一的状态。这一课拆开它看：三层结构、一个贯穿所有价位的链表，以及「为什么不用 TreeMap」这个选择背后的真实理由。</p>
+  <p class="lesson-meta">
+    <span>约 25 分钟</span>
+    <span>前置：第 3 课</span>
+    <span>产出：能画出三层结构并说出每层解决什么问题</span>
+  </p>
+</header>
+
+<h2>一、订单簿要同时支持五种操作</h2>
+
+<p>你写 Java 时会本能地想：「用 <code>TreeMap&lt;Long, ...&gt;</code> 不就完了？」看完这五种操作你就知道为什么不行——问题不在能不能实现，在于<strong>它们混在一起时，没有任何一种标准容器能同时做好</strong>。</p>
+
+<div class="table-wrap">
+<table>
+<thead><tr><th>操作</th><th>频率</th><th>要求</th></tr></thead>
+<tbody>
+<tr><td>取最优买价 / 最优卖价</td><td><strong>每一笔成交都要</strong></td><td>必须是 O(1)</td></tr>
+<tr><td>同价位内按时间顺序取下一张</td><td>每笔成交都要</td><td>必须保持 FIFO</td></tr>
+<tr><td>按 orderId 随机定位一张单（撤单、减量）</td><td>每条撤单命令</td><td>O(k) 或 O(1)</td></tr>
+<tr><td>按价格有序遍历（取 L2 快照）</td><td>周期性</td><td>要能有序</td></tr>
+<tr><td>插入/删除一张单</td><td>每条命令</td><td>不能分配内存</td></tr>
+</tbody>
+</table>
+</div>
+
+<p>一个 <code>TreeMap&lt;Long, List&lt;Order&gt;&gt;</code> 能满足 1、4、5，但第 2 条要在 List 头部删除（<code>O(n)</code> 或挪数组），第 3 条要遍历所有价位找 orderId（<code>O(n)</code>）。所以生产实现不用它。</p>
+
+<h2>二、三层结构</h2>
+
+<pre><code>①  价格 → 桶（ART 树）
+   104.20 → Bucket{ volume=400, numOrders=2, tail=单X }
+   104.30 → Bucket{ volume=150, numOrders=1, tail=单Y }
+   104.40 → Bucket{ volume=200, numOrders=3, tail=单Z }
+          ↓ 桶里只放<span class="hit">汇总信息</span>和<span class="hit">档尾引用</span>，不放订单本体
+
+②  订单 → 双向链表（贯穿所有价位）
+   bestBidOrder ─▶ [单A .40] ⇄ [单B .40] ⇄ [单C .40] ⇄ [单D .30] ⇄ [单E .20]
+                                       ↑              ↑
+                              104.40 的 tail      104.30 的 tail
+
+③  orderId → 订单（另一棵 ART 树）
+   直接索引，供撤单 / 减量随机访问</code></pre>
+
+<div class="warn">
+<p><strong>最容易误解的一点：链表节点是「订单」，不是「价位」。</strong></p>
+<p>3 个价位、5 张单 → 链表有 <strong>5 个节点</strong>，而 Bucket 只有 <strong>3 个</strong>。看到「多个价位、每档内部有顺序」，直觉会以为实现是「多个独立队列、撮合时逐档切换」——<strong>实际不是</strong>，整条链<b>一个</b>双向链表贯穿所有价位，中间的跨越是自动的。</p>
+</div>
+
+<h2>三、为什么「最优档 O(1)」</h2>
+
+<p>关键在于最优卖单 / 最优买单这两个裸指针字段是<strong>两个裸指针字段</strong>，不是从树里查出来的。</p>
+
+<pre><code>private DirectOrder bestAskOrder = null;
+private DirectOrder bestBidOrder = null;
+
+// 取最优档 = 读一个字段，不是查树
+makerOrder = (action == BID) ? bestAskOrder : bestBidOrder;</code></pre>
+
+<p>这就是「取最优档 O(1)」的全部秘密：<strong>把「谁是最优」缓存成一个引用</strong>，而不是每次去问数据结构。</p>
+
+<div class="keypoint">
+<p>代价是：每次插入/删除/吃完最优单，都必须<strong>维护这个指针</strong>。多一个不变量要守——<code>best*</code> 必须永远指向链头，且链头的 <code>next</code> 必须为 null。</p>
+<p>所以它不是免费的 O(1)，是「把查询成本转移到写入成本」。而撮合的读写比恰好支持这个交换：一笔命令通常只改一小片状态，但要读最优档好几次。</p>
+</div>
+
+<h2>四、为什么是 ART，不是 HashMap</h2>
+
+<div class="table-wrap">
+<table>
+<thead><tr><th>候选</th><th>能做有序遍历吗</th><th>查找</th><th>在撮合里的问题</th></tr></thead>
+<tbody>
+<tr><td><code>HashMap</code></td><td>❌</td><td>O(1)</td><td>取 L2 快照需要按价格序，做不到</td></tr>
+<tr><td><code>TreeMap</code></td><td>✅</td><td>O(log n)</td><td>慢，且节点对象多、GC 压力大</td></tr>
+<tr><td><strong>ART</strong></td><td>✅ 天然有序</td><td>O(k)，k = 键字节长度（这里是 8）</td><td>看起来复杂，但真正的问题解决了</td></tr>
+</tbody>
+</table>
+</div>
+
+<p>本仓库的价格是 <code>long</code>（定点算术，不是浮点）。ART 按字节逐层分叉，<code>long</code> 键最多 8 层，所以<strong>查找深度有上限、不随订单簿规模增长</strong>。这就是它比 <code>TreeMap</code> 的 <code>O(log n)</code> 好的地方：10 万档要 17 层比较，ART 最多 8 层。</p>
+
+<div class="keypoint">
+<p>选 ART 的两个理由，都很具体：</p>
+<p>① <strong>有序</strong>——取 L2 快照要按价格序，<code>HashMap</code> 直接出局。<br>
+② <strong>查找深度有上限</strong>——<code>TreeMap</code> 的 <code>O(log n)</code> 在 10 万档时约 17 次比较，而 ART 对 <code>long</code> 键最多 8 层。</p>
+<p>这不是「用了一个高级数据结构」，而是<strong>两个具体需求同时指向了它</strong>。</p>
+</div>
+
+<h2>五、档尾（Bucket.tail）的作用：感知跨档</h2>
+
+<p>既然只有一条链，撮合怎么知道「这一档吃完了」？</p>
+
+<pre><code>if (makerOrder == priceBucketTail) {
+    buckets.remove(makerOrder.price);               // 该档空了，从 ART 树摘掉
+    priceBucketTail = makerOrder.prev.parent.tail;  // 换下一档的路标
+}</code></pre>
+
+<blockquote>
+<p><strong>不需要知道档边界在哪，只需要知道档尾是谁。</strong></p>
+</blockquote>
+
+<p>三个性质让这个做法成立：</p>
+
+<div class="ref-grid">
+  <div class="ref-card">
+    <h4>全序</h4>
+    <p>序列上任意两单都能比出先后，不存在「无法比较」的平局。这是能「取前缀」的前提。</p>
+  </div>
+  <div class="ref-card">
+    <h4>增量可枚举</h4>
+    <p>不需要先把序列物化出来，沿指针一档一档往下走。走一步的开销是常数。</p>
+  </div>
+  <div class="ref-card">
+    <h4>有天然切割点</h4>
+    <p>限价决定了一条边界：越过这条边界之后的订单，一律不可成交。</p>
+  </div>
+</div>
+
+<h2>六、同价位 FIFO：靠指针方向白送</h2>
+
+<p>假设卖盘只有两个价位：104.50 挂了 A、B、C 三张单（A 最早挂），104.60 挂了 D 一张。</p>
+
+<pre><code>  bestAskOrder
+       │
+       ▼
+     [单A .50]──prev──▶[单B .50]──prev──▶[单C .50]──prev──▶[单D .60]──prev──▶ null
+       next=null                            ▲                ▲
+                                       104.50 档的 tail   104.60 档的 tail
+
+  沿 prev 走 = 时间从早到晚，同时价格从优到劣。一条指针两个语义。</code></pre>
+
+<p>三条读法，记住就够了：</p>
+
+<ul>
+<li><strong>最优卖单指针指向链头</strong>，链头就是最优价位里<strong>最早</strong>挂的那张单。</li>
+<li><strong>撮合沿 <code>prev</code> 推进</strong>。走一步，既往时间更晚的方向，也往价格更差的方向 —— 所以<strong>先挂的先成交</strong>是白送的，不需要额外比较时间戳。</li>
+<li><strong>每个价位各有一个 <code>tail</code></strong>，指向本档最新那张。上例中 104.50 的 <code>tail</code> 是单C，104.60 的 <code>tail</code> 是单D —— 不是共用一张。</li>
+</ul>
+
+<p>直接收益：<strong>从单C <code>prev</code> 一步就进了 104.60 档</strong>，中间不需要任何「切换到下一个价位」的逻辑。价格优先与时间优先被压进了同一个指针操作里。</p>
+
+<div class="sidenote">
+<strong>为什么链头 <code>next</code> 恒为 null</strong>：<code>next</code> 指向更优的方向，链头已经最优，没有更优的邻居。这条不变量由 <code>validateInternalState()</code> 检查；撮合循环结束时也会主动把最后一个 <code>makerOrder.next</code> 置空来维持它。
+</div>
+
+<h2>七、对象池：热路径零分配</h2>
+
+<p>订单和价格桶都从 <code>ObjectsPool</code> 借还。理由是 Java 的 GC：撮合每秒处理几十万条命令，如果每笔成交都 new 几个对象，GC 会在最不该发生的时候停顿。</p>
+
+<div class="table-wrap">
+<table>
+<thead><tr><th>池化对象</th><th>借</th><th>还</th></tr></thead>
+<tbody>
+<tr><td><code>DirectOrder</code></td><td>挂单时</td><td>吃完/撤单时</td></tr>
+<tr><td><code>Bucket</code></td><td>新建价位时</td><td>整档吃空时</td></tr>
+<tr><td>撮合事件</td><td>产出事件时</td><td>由分组处理器摘走并攒批，攒够 1024 条事件后批量还池</td></tr>
+</tbody>
+</table>
+</div>
+
+<div class="warn">
+<p><strong>池化带来一条不写在类型签名上的时序约束。</strong>事件对象会被复用，所以<strong>结算（R2）必须在这批事件被还回池子之前跑完</strong>。代码里分组处理器在处理第 N+1 条命令时，会把第 N 条命令槽位上残留的整条事件链摘走、挂进一个批次缓冲，攒够 1024 条事件（目标链长）才真正批量还池。这个「先攒批、后归还」的设计把归还推迟得很远，但推迟不等于永不到来——一旦 R2 落后到批已经被归还，你会看到「结算读到另一个用户的事件」这种极难排查的脏数据 bug。</p>
+<p>池化省掉了分配，代价是引入了生命周期管理。这是很典型的「用复杂度换确定性能」。</p>
+</div>
+
+<h2>八、价格桶的删除：一个容易读错的细节</h2>
+
+<pre><code>只有当这个桶里的<span class="hit">所有</span>订单都成交完（makerOrder == priceBucketTail）
+才从 ART 树里摘掉桶，同时把桶还给对象池。
+
+如果这一档还有单没吃完，就只前移档尾标记，桶本身留着。</code></pre>
+
+<p>读代码时容易忽略这个条件，以为「吃掉一张就从桶里减」。实际是：<code>volume -= tradeSize</code> 每笔都做，但<strong>桶的摘除只在吃完档尾那一刻</strong>发生。</p>
+
+<h2>九、两张实现对照</h2>
+
+<div class="table-wrap">
+<table>
+<thead><tr><th></th><th>生产用订单簿实现</th><th>朴素实现（<code>Naive</code>）</th></tr></thead>
+<tbody>
+<tr><td>用途</td><td>生产</td><td>测试交叉验证</td></tr>
+<tr><td>价格索引</td><td>ART 树 + Bucket</td><td><code>TreeMap</code></td></tr>
+<tr><td>同价顺序</td><td>贯穿全体位的双向链表</td><td>每档一个 <code>LinkedHashMap</code>（天然保插入序）</td></tr>
+<tr><td>最优档</td><td>裸指针字段 O(1)</td><td>靠 <code>TreeMap</code> 有序性，遍历时从头开始</td></tr>
+<tr><td>内存分配</td><td>对象池，零分配</td><td>正常 new</td></tr>
+<tr><td>状态哈希</td><td colspan="2">两者<strong>必须相等</strong>——这是抽象被验证的地方</td></tr>
+</tbody>
+</table>
+</div>
+
+<div class="quiz-set">
+  <h3>自测 · 数据结构的三道关</h3>
+
+  <div class="quiz" data-answer="B">
+    <p class="quiz-q">订单簿里「取最优买价」是 O(1)，靠的是什么？</p>
+    <ul class="quiz-options">
+      <li data-opt="A" data-why="ART 树查最优档是 O(k) 而不是 O(1)；真正让它是 O(1) 的是那个缓存指针。"><span class="opt-mark">A</span><span>ART 树本身就能以常数时间返回最小键</span></li>
+      <li data-opt="B" data-why="对。bestAskOrder/bestBidOrder 是裸指针字段，读一个字段不查树；代价是每次增删都要维护它。"><span class="opt-mark">B</span><span>用两个裸指针字段直接缓存了链头的位置</span></li>
+      <li data-opt="C" data-why="Bucket 存的是该档汇总量，取最优档并不需要读它。"><span class="opt-mark">C</span><span>每个价格桶里都缓存了该档的最优订单</span></li>
+      <li data-opt="D" data-why="同价位队列是时间顺序问题，与「哪个价位最优」无关。"><span class="opt-mark">D</span><span>双向链表让同价位的订单可以直接被取到</span></li>
+    </ul>
+    <div class="quiz-feedback"><span class="verdict"></span><span class="why"></span></div>
+  </div>
+
+  <div class="quiz" data-answer="D">
+    <p class="quiz-q">如果订单簿里有 3 个价位、5 张未成交订单，双向链表有几个节点？</p>
+    <ul class="quiz-options">
+      <li data-opt="A" data-why="3 是 Bucket 的数量，Bucket 按价位建，不按订单建。"><span class="opt-mark">A</span><span>三个，因为恰好对应着三个不同的价格档位</span></li>
+      <li data-opt="B" data-why="8 是两者相加，但链表节点只承载订单，不承载价位。"><span class="opt-mark">B</span><span>八个，因为价位和订单各自都要占一个节点</span></li>
+      <li data-opt="C" data-why="6 没有对应关系，可能是把链头也算进去了，但链头就是第一个订单节点。"><span class="opt-mark">C</span><span>六个，因为链头指针本身也要占据一个节点</span></li>
+      <li data-opt="D" data-why="对。链表节点是订单，贯穿所有价位；所以是 5 个节点、3 个桶。这是最容易被误解的一点。"><span class="opt-mark">D</span><span>五个，因为链表节点承载的是订单而不是档位</span></li>
+    </ul>
+    <div class="quiz-feedback"><span class="verdict"></span><span class="why"></span></div>
+  </div>
+
+  <div class="quiz" data-answer="A">
+    <p class="quiz-q">本仓库选 ART 而不是 HashMap 做价格索引，最关键的原因是？</p>
+    <ul class="quiz-options">
+      <li data-opt="A" data-why="对。取 L2 快照必须按价格有序遍历，HashMap 完全做不到这一点，这是硬性需求而非偏好。"><span class="opt-mark">A</span><span>需要按价格有序遍历，而哈希表无法保证顺序</span></li>
+      <li data-opt="B" data-why="ART 的查找通常并不比 HashMap 的 O(1) 更快；这里换来的是有序性。"><span class="opt-mark">B</span><span>ART 的单次查找速度明显快于普通的哈希表</span></li>
+      <li data-opt="C" data-why="对象池才是省内存的手段，ART 是为了有序性。"><span class="opt-mark">C</span><span>ART 能显著减少价格索引所占用的内存空间</span></li>
+      <li data-opt="D" data-why="并发问题由分片和单线程解决，与选哪种索引结构无关。"><span class="opt-mark">D</span><span>ART 天然支持多线程并发写入而无需加锁保护</span></li>
+    </ul>
+    <div class="quiz-feedback"><span class="verdict"></span><span class="why"></span></div>
+  </div>
+
+  <div class="quiz-progress"></div>
+</div>
+
+<h2>十、一手材料与图</h2>
+
+<div class="primary-source">
+<a href="../../../learn/撮合/03-实现细节/03-候选集.md#2-候选序列是什么">原文：<code>learn/撮合/03-实现细节/03-候选集.md</code> 第 2 节</a> —— 「一条链贯穿所有价位」这个反直觉结论的完整论证，还带了源码证据（<code>OrdersSpliterator</code> 一路沿 <code>prev</code> 走、没有任何切换队列的分支）。
+</div>
+
+<ul class="diagram-links">
+  <li><a href="../../../learn/撮合/03-实现细节/订单簿-数据结构.html" target="_blank" rel="noopener"><span class="d-title">订单簿-数据结构</span></a><span class="d-desc">树在左、链在右：价位汇总在树里，订单本身在链上。本课第二节的可视版。</span></li>
+  <li><a href="../../../learn/撮合/03-实现细节/候选集-序列模型.html" target="_blank" rel="noopener"><span class="d-title">候选集-序列模型</span></a><span class="d-desc">序列结构与前缀消费。下一课的前置。</span></li>
+</ul>
+
+<div class="ask-teacher">
+<strong>这一课适合追问实现取舍。</strong>例如「如果我要支持 iceberg（冰山单），这个结构要怎么改」「能不能把买卖两条链拆到不同线程」，这两个问题都会引到第 7 课的并发设计上。
+</div>
+
+<nav class="lesson-nav">
+  <a href="./0003-纯函数与四层边界.html"><span class="nav-label">上一课</span>撮合是纯函数：四层边界</a>
+  <a href="./0005-候选序列与前缀.html" class="next"><span class="nav-label">下一课</span>候选序列与前缀消费</a>
+</nav>
+
+</div>
+<script src="../assets/quiz.js"></script>
+<script src="../assets/course.js"></script>
+</body>
+</html>

@@ -1,0 +1,249 @@
+<!DOCTYPE html>
+<html lang="zh-CN" data-theme="light">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<meta name="color-scheme" content="light dark">
+<title>第 8 课 · 综合自测与代码导航</title>
+<link rel="stylesheet" href="../assets/course.css">
+<script>
+(function () {
+  try {
+    var p = new URLSearchParams(location.search).get('theme');
+    var t = p === 'light' || p === 'dark' ? p : localStorage.getItem('course-theme');
+    if (t !== 'light' && t !== 'dark') {
+      t = window.matchMedia('(prefers-color-scheme: light)').matches ? 'light' : 'dark';
+    }
+    document.documentElement.setAttribute('data-theme', t);
+  } catch (_) {}
+})();
+</script>
+</head>
+<body>
+<div class="page">
+
+<header class="lesson-head">
+  <p class="lesson-kicker">第 8 课 / 共 8 课 · 收官</p>
+  <h1>综合自测与代码导航</h1>
+  <p class="lesson-standfirst">最后一课不教新东西。它做两件事：用一组跨课的综合题检验你是不是真的接住了，再给你一张「想深入时从哪下手」的导航图。</p>
+  <p class="lesson-meta">
+    <span>约 20 分钟</span>
+    <span>前置：第 1–7 课</span>
+    <span>产出：确认已掌握主线，知道下一步读哪里</span>
+  </p>
+</header>
+
+<h2>一、七课主线，一页复习</h2>
+
+<div class="table-wrap">
+<table>
+<thead><tr><th>课</th><th>一句话结论</th></tr></thead>
+<tbody>
+<tr><td>1</td><td>交易所的难点是<strong>在足够快的同时保证顺序全局一致</strong>；ME 不碰钱，因为分片维度不对齐</td></tr>
+<tr><td>2</td><td>下单 = 价格策略 + 残量策略（GTC/IOC/FOK），两者正交；被动方与主动方的费率差是<strong>市场激励</strong>不是技术必然</td></tr>
+<tr><td>3</td><td>撮合是纯函数 <code>(Book, Command) → (Book', Events)</code>；四层边界只能向下依赖，<strong>确定性是根</strong></td></tr>
+<tr><td>4</td><td>订单簿 = ART 价格索引 + 一条贯穿全体位的链表 + orderId 索引；<strong>最优档 O(1) 靠裸指针</strong></td></tr>
+<tr><td>5</td><td>撮合 = 在候选序列上消费<strong>最长前缀</strong>；价格/数量/预算三类停机原因，<strong>「被动方吃剩一半」不是独立原因，而是主动方吃满的同义说法</strong></td></tr>
+<tr><td>6</td><td>输出是事件链不是返回值；<strong>按 uid 认领</strong>、冻结参考价原样透传、拒绝事件在链头</td></tr>
+<tr><td>7</td><td>并发被三道闸消掉而非锁住；代价是<strong>单个热门交易对撞单核上限</strong></td></tr>
+</tbody>
+</table>
+</div>
+
+<h2>二、综合自测（跨课，故意混着考）</h2>
+
+<p>下面每题都至少需要两课的知识才能答对。答不上来不丢人，回哪一课很明确。</p>
+
+<div class="quiz-set">
+  <h3>综合 · 8 题</h3>
+
+  <div class="quiz" data-answer="B">
+    <p class="quiz-q">有人提议：为了减少废单，在撮合循环里加一句「若剩余量小于最小成交量，就直接丢弃不产事件」。这会破坏什么？</p>
+    <ul class="quiz-options">
+      <li data-opt="A" data-why="单笔成交延迟基本不变；价格优先与时间优先也不会因此改变。"><span class="opt-mark">A</span><span>只会影响成交延迟，不破坏别的性质</span></li>
+      <li data-opt="B" data-why="对。事件 size 之和将小于输入 size，事件守恒被破坏；结算层会看到凭空消失的量，账对不上。"><span class="opt-mark">B</span><span>破坏事件守恒，出现无事件的消失量</span></li>
+      <li data-opt="C" data-why="分片与路由不受影响，这是纯语义层面的破坏。"><span class="opt-mark">C</span><span>破坏分片路由，事件会投递到错误的分片</span></li>
+      <li data-opt="D" data-why="状态哈希只校验订单簿终态；这里破坏的是事件与输入量的关系。"><span class="opt-mark">D</span><span>破坏状态哈希，两种实现不再一致</span></li>
+    </ul>
+    <div class="quiz-feedback"><span class="verdict"></span><span class="why"></span></div>
+  </div>
+
+  <div class="quiz" data-answer="D">
+    <p class="quiz-q">把「预算上限」实现成「先按普通限价单撮合，成交后再检查是否超预算并回滚」，为什么行不通？</p>
+    <ul class="quiz-options">
+      <li data-opt="A" data-why="回滚在这个架构里根本不存在；问题不是慢，而是没有可回滚的语义。"><span class="opt-mark">A</span><span>因为回滚操作在撮合热路径上太慢了</span></li>
+      <li data-opt="B" data-why="手续费由结算层算，与预算在撮合层的语义无关。"><span class="opt-mark">B</span><span>因为回滚之后手续费会被重复计算一次</span></li>
+      <li data-opt="C" data-why="跨档成交正是预算单的常态，不是障碍；障碍是「已成交不可逆」。"><span class="opt-mark">C</span><span>因为预算单不允许跨越多个价位去成交</span></li>
+      <li data-opt="D" data-why="对。「已成交不可逆」是不变量：一旦产出成交事件就不能被同一命令撤回，结算层已经按事实记账了。所以预算必须在消费过程中实时约束，不能事后补救。"><span class="opt-mark">D</span><span>已成交不可逆，事件一旦产出就无法撤回</span></li>
+    </ul>
+    <div class="quiz-feedback"><span class="verdict"></span><span class="why"></span></div>
+  </div>
+
+  <div class="quiz" data-answer="A">
+    <p class="quiz-q">为什么 FOK 单能保证原子性，而 IOC 单不能？</p>
+    <ul class="quiz-options">
+      <li data-opt="A" data-why="对。FOK 靠「只读预览 + 真正消费」两遍走同一序列来确认能否全额；IOC 的语义本来就是「能吃多少算多少」，它不需要原子性。"><span class="opt-mark">A</span><span>FOK 先用只读预览确认全额，再执行消费</span></li>
+      <li data-opt="B" data-why="两者都是标准订单类型，没有优先级上的差别。"><span class="opt-mark">B</span><span>因为 FOK 在系统中拥有更高的处理优先级</span></li>
+      <li data-opt="C" data-why="IOC 同样会在 MP 里被完整处理，只是它的语义允许部分成交。"><span class="opt-mark">C</span><span>因为 IOC 会被直接跳过撮合阶段不作处理</span></li>
+      <li data-opt="D" data-why="二者使用同一个撮合核心（tryMatchInstantly），差别在调用前的确认步骤。"><span class="opt-mark">D</span><span>因为 FOK 走的是另一套完全独立的撮合代码</span></li>
+    </ul>
+    <div class="quiz-feedback"><span class="verdict"></span><span class="why"></span></div>
+  </div>
+
+  <div class="quiz" data-answer="C">
+    <p class="quiz-q">一位同事说：「我们把买盘链和卖盘链拆到两个线程，各自的锁分开，就能提速。」这个方案哪里不对？</p>
+    <ul class="quiz-options">
+      <li data-opt="A" data-why="提速与否不是主要问题；主要问题是拆开后每笔撮合都要跨线程，正确性和性能都会变差。"><span class="opt-mark">A</span><span>方案本身可行，只是需要更细致地调优</span></li>
+      <li data-opt="B" data-why="这对本方案不是必须的，反过来它还会破坏「一本订单簿一个线程」这个简单结构。"><span class="opt-mark">B</span><span>方案可行，但必须额外引入分布式事务协调</span></li>
+      <li data-opt="C" data-why="对。撮合要同时读对手方链头、改自己那侧，拆开就要跨线程同步；原本「冲突不可能发生」的结构优势就没了。"><span class="opt-mark">C</span><span>撮合需同时访问两侧，拆开要跨线程同步</span></li>
+      <li data-opt="D" data-why="对象池是内存管理手段，与链能否拆开无关。"><span class="opt-mark">D</span><span>方案可行，前提是两侧共用同一套对象池</span></li>
+    </ul>
+    <div class="quiz-feedback"><span class="verdict"></span><span class="why"></span></div>
+  </div>
+
+  <div class="quiz" data-answer="B">
+    <p class="quiz-q">用户下单买入，限价 104.60，实际在 104.50 成交。结算时释放多少冻结？</p>
+    <ul class="quiz-options">
+      <li data-opt="A" data-why="按成交价释放是错的，冻结从来没按这个价做过。"><span class="opt-mark">A</span><span>按 104.50 释放，即实际成交的那个价</span></li>
+      <li data-opt="B" data-why="对。冻结按 holdPrice（104.60 这个参考价）做的，释放也按它，成交价更优的差额退回买方。"><span class="opt-mark">B</span><span>按 104.60 释放，把更优成交的差额退回</span></li>
+      <li data-opt="C" data-why="冻结金额是确定的，不需要后续追加补冻，也不需要两步。"><span class="opt-mark">C</span><span>先按 104.50 释放，再补冻一次再释放</span></li>
+      <li data-opt="D" data-why="两个价都不能单独决定；必须用准入层当时的参考价，这正是 holdPrice 要传下去的原因。"><span class="opt-mark">D</span><span>两个价的均值，用于平滑跨档成交的误差</span></li>
+    </ul>
+    <div class="quiz-feedback"><span class="verdict"></span><span class="why"></span></div>
+  </div>
+
+  <div class="quiz" data-answer="D">
+    <p class="quiz-q">新增一种市场（比如期权），哪些层最可能需要改？</p>
+    <ul class="quiz-options">
+      <li data-opt="A" data-why="撮合层正是最不该改的：它只执行价格优先，不关心市场类型的业务差异。"><span class="opt-mark">A</span><span>撮合层要改，因为期权有自己的撮合算法</span></li>
+      <li data-opt="B" data-why="宿主层管定序复制分片，与市场类型无关。"><span class="opt-mark">B</span><span>宿主层要改，因为期权的共识策略不一样</span></li>
+      <li data-opt="C" data-why="订单簿结构不关心市场类型；改的是准入规则和结算规则。"><span class="opt-mark">C</span><span>订单簿结构要改，期权需要不同的数据结构</span></li>
+      <li data-opt="D" data-why="对。准入层（规则校验、冻结口径）与记账层（结算方式）是变化点，撮合层与订单簿结构应当保持不变——这正是四层模型的价值。"><span class="opt-mark">D</span><span>准入层与记账层最可能改，撮合尽量不动</span></li>
+    </ul>
+    <div class="quiz-feedback"><span class="verdict"></span><span class="why"></span></div>
+  </div>
+
+  <div class="quiz" data-answer="A">
+    <p class="quiz-q">为什么「状态哈希必须与实现无关」这件事，比「撮合算法是否正确」更可检验？</p>
+    <ul class="quiz-options">
+      <li data-opt="A" data-why="对。哈希是脱离实现的外部指纹，可以拿两个独立实现交叉比对，不需要论证算法本身；算法正确的证明很难，而交叉比对很轻。"><span class="opt-mark">A</span><span>可从外部比对而不必论证算法本身的正确性</span></li>
+      <li data-opt="B" data-why="哈希不证明性能，两者是不同维度；实际上 Naive 实现明显更慢。"><span class="opt-mark">B</span><span>因为它同时能证明两种实现的性能是一样的</span></li>
+      <li data-opt="C" data-why="哈希恰恰不依赖任何实现细节，这是它的定义。"><span class="opt-mark">C</span><span>因为它把实现的细节全部固化进了哈希函数</span></li>
+      <li data-opt="D" data-why="测试覆盖不会因此减少；比对哈希是新增的一种检验手段。"><span class="opt-mark">D</span><span>因为它减少了需要编写的单元测试数量</span></li>
+    </ul>
+    <div class="quiz-feedback"><span class="verdict"></span><span class="why"></span></div>
+  </div>
+
+  <div class="quiz" data-answer="C">
+    <p class="quiz-q">如果去掉 Raft，只保留 Disruptor 单线程管道，最直接失效的是什么？</p>
+    <ul class="quiz-options">
+      <li data-opt="A" data-why="管道本身不需要 Raft 就能跑；失效的是跨副本的一致性保证。"><span class="opt-mark">A</span><span>管道将无法把处理器按照依赖关系连接起来</span></li>
+      <li data-opt="B" data-why="对象池、链表、ART 树全都不依赖 Raft。"><span class="opt-mark">B</span><span>订单簿的数据结构与遍历将无法正常工作</span></li>
+      <li data-opt="C" data-why="对。管道内部次序仍能保证，但「所有副本看到同一顺序」这件事没了，副本会分叉，确定性保证随之失效。"><span class="opt-mark">C</span><span>所有副本看到同一顺序这一保证将不存在</span></li>
+      <li data-opt="D" data-why="手续费计算属结算逻辑，与是否有共识层无关。"><span class="opt-mark">D</span><span>两种手续费算法的取整方式将不再正确</span></li>
+    </ul>
+    <div class="quiz-feedback"><span class="verdict"></span><span class="why"></span></div>
+  </div>
+
+  <div class="quiz-progress"></div>
+</div>
+
+<h2>三、代码导航：想深入时从哪下手</h2>
+
+<p>你说过代码不重要，所以这里只给「抓手」，不给逐行解读。每个条目都是「想确认某个结论时，去这里看一眼」。</p>
+
+<div class="table-wrap">
+<table>
+<thead><tr><th>想确认什么</th><th>看这个文件</th><th>看什么</th></tr></thead>
+<tbody>
+<tr><td>订单类型真支持哪几种</td><td><code>orderbook/OrderBookDirectImpl.java</code></td><td>下单入口的 <code>switch</code>——只有四个 <code>case</code>，<code>FOK</code> 掉到 <code>default</code></td></tr>
+<tr><td>吃单循环的停止条件</td><td>同上</td><td>即时撮合的循环里 <code>if (!makerCompleted) break;</code></td></tr>
+<tr><td>最优档为什么 O(1)</td><td>同上</td><td>字段「最优卖单 / 最优买单指针」，以及循环末尾的重赋值</td></tr>
+<tr><td>跨档怎么检测</td><td>同上</td><td><code>if (makerOrder == priceBucketTail)</code> 与 <code>buckets.remove(...)</code></td></tr>
+<tr><td>预览读法</td><td>同上</td><td>预算试算——只读、不改状态、返回 <code>Long.MAX_VALUE</code> 表示量不够</td></tr>
+<tr><td>事件里带什么</td><td><code>orderbook/OrderBookEventsHelper.java</code> + <code>common/MatcherTradeEvent.java</code></td><td>「撮合事件」的字段全集；注意「对手方用户 ID」与「冻结参考价」。事件的创建/挂链在 <code>OrderBookEventsHelper</code>，不在撮合核心</td></tr>
+<tr><td>订单类型枚举</td><td><code>common/OrderType.java</code></td><td>五个值——但别据此判断都支持</td></tr>
+<tr><td>管道的依赖图</td><td><code>ExchangeCore.java</code></td><td>第 170–220 行：<code>handleEventsWith</code> / <code>disruptor.after(...)</code> 的串联</td></tr>
+<tr><td>两条分片路由</td><td><code>processors/MatchingEngineRouter.java</code> / <code>RiskEngine.java</code></td><td><code>(symbol &amp; shardMask) == shardId</code> 与 <code>(uid &amp; shardMask) == shardId</code></td></tr>
+<tr><td>R2Sync 三维度</td><td><code>processors/R2Sync.java</code></td><td>按交易对同步判定 / <code>ForUidSymbol</code> / <code>Global</code> 的判定条件</td></tr>
+<tr><td>批边界与事件回收</td><td><code>processors/GroupingProcessor.java</code></td><td>按条数的批上限 / 按墙钟时长的批上限，以及 L2 的 10ms 标记</td></tr>
+<tr><td>两种实现互相校验</td><td><code>test/.../OrderBookDirectImplTest.java</code></td><td><code>multipleCommandsCompareTest</code>——逐条比对状态哈希</td></tr>
+</tbody>
+</table>
+</div>
+
+<div class="warn">
+<p><strong>读代码前先记住三个坑</strong>（第 6 课末尾的清单）：<br>
+① <code>cmd.resultCode</code> 是跨阶段传话筒，看到「成功」码说明撮合已发生；<br>
+② 同一处理器类在 ME 侧和 R1/R2 侧<strong>各有一个实例</strong>，靠构造时传 <code>eventsHelper</code> 还是 <code>riskEngine</code> 区分；<br>
+③ <code>MOVE_ORDER</code> 会<strong>重新撮合</strong>，不是简单重排队。</p>
+</div>
+
+<h2>四、下一步：三条可选的深入路线</h2>
+
+<div class="ref-grid">
+  <div class="ref-card">
+    <h4>A. 走业务/产品路线</h4>
+    <ul>
+      <li>读 Larry Harris 第 4、6、14 章（订单属性、订单驱动机制、买卖价差）</li>
+      <li>对比 3–5 家交易所的公开撮合规则</li>
+      <li>用本课的边界模型判断它们的功能落在哪层</li>
+    </ul>
+  </div>
+  <div class="ref-card">
+    <h4>B. 走架构/设计路线</h4>
+    <ul>
+      <li>精读 LMAX 原文 + Disruptor 技术论文</li>
+      <li>研究 R2Sync 这类「为确定性补同步」的模式</li>
+      <li>把本仓库与上游 exchange-core 的 diff 当案例读</li>
+    </ul>
+  </div>
+  <div class="ref-card">
+    <h4>C. 走实现/编码路线</h4>
+    <ul>
+      <li>先读朴素实现（好懂），再读 <code>Direct</code></li>
+      <li>跑订单簿交叉校验测试，看它的交叉校验怎么设计</li>
+      <li>如果真要自己写，那需要另开一个学习目标（见下）</li>
+    </ul>
+  </div>
+</div>
+
+<div class="keypoint">
+<p><strong>如果哪天你想从「读懂做法」转向「自己写一个撮合原型」，告诉我一声。</strong>那是一个不同的目标，需要重写 <code>MISSION.md</code> 并另开一套课程——把两个目标混在一起，会让两边都教不好。</p>
+</div>
+
+<h2>五、全部材料索引</h2>
+
+<div class="table-wrap">
+<table>
+<thead><tr><th>类型</th><th>材料</th></tr></thead>
+<tbody>
+<tr><td>速查卡</td><td><a href="../reference/订单类型与盘口.html">订单类型与盘口</a> · <a href="../reference/撮合设计不变量.html">撮合设计不变量</a> · <a href="../reference/订单生命周期与链路.html">订单生命周期与链路</a></td></tr>
+<tr><td>原始文档</td><td><a href="../../../learn/撮合/README.md">learn/撮合/README.md</a>（总目录，含三篇主文档与全部架构图链接）</td></tr>
+<tr><td>术语表</td><td><a href="../GLOSSARY.md">GLOSSARY.md</a> —— 全课的规范用语；课程里每个术语的措辞都以它为准</td></tr>
+<tr><td>外部一手</td><td><a href="https://martinfowler.com/articles/lmax.html" target="_blank" rel="noopener">The LMAX Architecture</a> · <a href="https://lmax-exchange.github.io/disruptor/user-guide/" target="_blank" rel="noopener">Disruptor Guide</a> · <a href="https://raft.github.io/" target="_blank" rel="noopener">Raft</a></td></tr>
+</tbody>
+</table>
+</div>
+
+<div class="primary-source">
+如果整套课你只打算再读一篇外部材料，<strong>就读 <a href="https://martinfowler.com/articles/lmax.html" target="_blank" rel="noopener">The LMAX Architecture</a></strong>。它是本仓库四段管道与「用结构消并发」这套思路的源头，也是把业务需求（低延迟撮合）与架构决策（单线程 + 事件溯源）连起来讲得最清楚的一篇。
+</div>
+
+<div class="ask-teacher">
+<strong>八课到此结束，但我还在。</strong>接下来更有用的用法不是「再讲一遍」，而是：<br>
+① 你拿一个真实需求/设计方案来，我用这套边界模型帮你过一遍；<br>
+② 你在读代码时遇到看不懂的结构，贴给我，我告诉你它是为了满足哪条不变量；<br>
+③ 你想横向对比某家交易所的规则，我们一起把它的功能映射到这四层上。
+</div>
+
+<nav class="lesson-nav">
+  <a href="./0007-并发三道闸.html"><span class="nav-label">上一课</span>并发三道闸与两条分片</a>
+  <a href="../INDEX.html" class="next"><span class="nav-label">回到</span>课程首页</a>
+</nav>
+
+</div>
+<script src="../assets/quiz.js"></script>
+<script src="../assets/course.js"></script>
+</body>
+</html>

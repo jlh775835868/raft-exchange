@@ -1,0 +1,273 @@
+<!DOCTYPE html>
+<html lang="zh-CN" data-theme="light">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<meta name="color-scheme" content="light dark">
+<title>第 2 课 · 订单类型与盘口语言</title>
+<link rel="stylesheet" href="../assets/course.css">
+<script>
+(function () {
+  try {
+    var p = new URLSearchParams(location.search).get('theme');
+    var t = p === 'light' || p === 'dark' ? p : localStorage.getItem('course-theme');
+    if (t !== 'light' && t !== 'dark') {
+      t = window.matchMedia('(prefers-color-scheme: light)').matches ? 'light' : 'dark';
+    }
+    document.documentElement.setAttribute('data-theme', t);
+  } catch (_) {}
+})();
+</script>
+</head>
+<body>
+<div class="page">
+
+<header class="lesson-head">
+  <p class="lesson-kicker">第 2 课 / 共 8 课 · 业务地基</p>
+  <h1>订单类型与盘口语言</h1>
+  <p class="lesson-standfirst">这一课解决一件事：听到 GTC、IOC、FOK、被动方、主动方、预算单这些词，脑子里要立刻浮出「残量去哪、谁付多少费」。这是交易侧的母语，后面每节课都会用它。</p>
+  <p class="lesson-meta">
+    <span>约 20 分钟</span>
+    <span>前置：第 1 课</span>
+    <span>产出：能对任意订单说出残量处置与手续费归属</span>
+  </p>
+</header>
+
+<h2>一、下单其实是两个正交的决定</h2>
+
+<p>初学者最容易把下单当成一件事。实际上是<strong>两个互不相干</strong>的决定叠在一起：</p>
+
+<div class="table-wrap">
+<table>
+<thead><tr><th>维度</th><th>问的问题</th><th>选项</th></tr></thead>
+<tbody>
+<tr><td><strong>价格</strong></td><td>我接受什么价格？</td><td>限价（我给价）/ 市价（照盘口成交）</td></tr>
+<tr><td><strong>残量</strong></td><td>吃不完怎么办？</td><td><strong>GTC / IOC / FOK</strong>（合称 Time in Force）</td></tr>
+</tbody>
+</table>
+</div>
+
+<p>同一张限价单，配上不同的残量策略，会变成三个完全不同的东西。这就是为什么交易所的下单界面总是让你选两样：价格、以及「有效期」。</p>
+
+<h2>二、三种有效期，一个例子全记住</h2>
+
+<p>你要买 <strong>10 个</strong>，此刻卖盘只有 <strong>6 个</strong> 在你的限价以内。</p>
+
+<pre><code>GTC ── 吃掉 6 个，剩 4 个<span class="hit">挂进买盘</span>，等别人来卖给你
+       （Good Till Cancel：一直有效到成交完或你主动撤单）
+
+IOC ── 吃掉 6 个，剩 4 个<span class="hit">当场作废</span>，簿上什么都不留
+       （Immediate Or Cancel：只接受立即成交）
+
+FOK ── <span class="hit">一笔都不成交</span>，整单作废
+       （Fill Or Kill：要么全成交，要么全不成交）</code></pre>
+
+<blockquote>
+<p>记忆锚点：GTC 是「先吃，吃剩了排队」；IOC 是「先吃，吃剩了扔掉」；FOK 是「全有或全无」。<strong>三者的差别不在能不能成交，而在残量去哪。</strong></p>
+</blockquote>
+
+<h3>为什么需要这三种，而不是只要一种</h3>
+
+<div class="table-wrap">
+<table>
+<thead><tr><th>类型</th><th>解决了什么真实痛点</th></tr></thead>
+<tbody>
+<tr><td>GTC</td><td>我想在这个价位埋伏着等，不想一直盯着盘。这是挂单（做市）的基础。</td></tr>
+<tr><td>IOC</td><td>我要么马上成交，要么干脆不成交——绝不留下一个我不再想要的挂单。市价单的骨架。</td></tr>
+<tr><td>FOK</td><td>我只有拿满全部数量才有意义（比如套利三腿中的一腿），拿一半反而让我暴露风险。</td></tr>
+</tbody>
+</table>
+</div>
+
+<p>注意 FOK 的实现代价：要保证「要么全成交」，系统必须<strong>先确认能拿到全部量，再真正动手</strong>。这就是第 5 课要讲的「预览 vs 消费」两种读法——它不是一个可有可无的特化，而是 FOK 语义的直接产物。</p>
+
+<h2>三、预算单：price 字段的含义被换了</h2>
+
+<p>本仓库有两个少见但很有意思的变体：<code>IOC_BUDGET</code> 和 <code>FOK_BUDGET</code>。</p>
+
+<pre><code>普通单        price = <span class="hit">单价</span>        「我出 10.45 块一个」
+预算单        price = <span class="hit">总预算上限</span>   「我最多花 100 块」</code></pre>
+
+<div class="warn">
+<p><strong>同一个字段，两种含义。</strong>这是字段复用最经典的副作用：下游凡是读 <code>price</code> 的地方，都必须知道自己此刻处理的是哪种单，不能拿一套公式套两种。风控冻结尤其如此——普通单按「单价 × 数量」冻，预算单直接按预算封顶。</p>
+<p>读代码时看到 <code>price</code> 先问一句：<strong>此刻它是单价，还是总额？</strong></p>
+</div>
+
+<p>本仓库里 <code>IOC_BUDGET</code> 只支持买单（BID）。原因是卖单的「预算」语义说不清——买单的预算是「最多花多少」，卖单则会是「最少收多少」，而「最少收多少」遇到部分成交时没法切分，语义就模糊了。所以卖单方向直接拒绝。</p>
+
+<h2>四、被动方与主动方：手续费为什么分两种</h2>
+
+<pre><code>          主动方— 发起撮合、吃掉别人挂单
+                  ↓
+  ┌────────────────────────────────────────┐
+  │  卖盘 104.50 × 300                     │  ← 这是被动方挂的
+  │  卖盘 104.60 × 100                     │
+  └────────────────────────────────────────┘
+                  ↑
+          被动方— 单子早挂在簿上，等着被吃</code></pre>
+
+<div class="table-wrap">
+<table>
+<thead><tr><th></th><th>定义</th><th>手续费</th><th>交易所的动机</th></tr></thead>
+<tbody>
+<tr><td><strong>被动方</strong></td><td>单子早挂好，被动等着被吃</td><td>较低，甚至返佣</td><td>它给别人提供了流动性，要奖励</td></tr>
+<tr><td><strong>主动方</strong></td><td>主动发起撮合，吃掉挂单</td><td>较高</td><td>它消耗了流动性，要收费</td></tr>
+</tbody>
+</table>
+</div>
+
+<blockquote>
+<p>这不是技术选择，是<strong>市场激励设计</strong>。交易所要靠挂单撑起盘口深度，否则盘口很薄、大单一来价格就飞。所以用费率差引导大家多挂单、少扫单。<a href="https://www.binance.com/en/support/faq/what-are-market-makers-and-takers-360007720071" target="_blank" rel="noopener">主流交易所</a>都是这个方向，只是费率和分级不同。</p>
+</blockquote>
+
+<div class="sidenote">
+<strong>顺带一个工程后果</strong>：因为被动方和主动方都必须精确计费，而它们的成交结构完全不同，第 6 课会看到结算层对两者用了<strong>不同算法</strong>——主动方用聚合均价算一次，被动方逐笔算。原因是主动方可能跨很多档，逐笔算会累积取整误差。
+</div>
+
+<h2>五、盘口：两条方向相反的链</h2>
+
+<pre><code>卖盘 ASK（升序：价格越低越容易成交）
+  ┌──────────┬────────┐
+  │  104.70  │  50    │
+  │  104.60  │  100   │
+  │  104.50  │  300   │  ← 最优卖价，买方最想吃的
+  ├──────────┼────────┤
+  │  104.40  │  200   │  ← 最优买价，卖方最想吃的
+  │  104.30  │  150   │
+  │  104.20  │  400   │
+  └──────────┴────────┘
+买盘 BID（降序：价格越高越容易成交）</code></pre>
+
+<ul>
+<li><strong>价差 spread</strong> = 104.50 − 104.40 = 0.10。价差越窄，流动性越好，这是衡量一个市场「好不好」最常用的指标。</li>
+<li><strong>两条链排序方向相反，但规则一致</strong>：都是从最优到最差。所以遍历逻辑可以共用——两边都是「从链头往里推进」。</li>
+<li><strong>L2 盘口只是快照</strong>：它把同一价位的量加起来，丢掉了「这个价位里谁先谁后」。而撮合恰好需要那个顺序，所以<strong>盘口不能拿来撮合</strong>，它只是给用户看的。</li>
+</ul>
+
+<div class="keypoint">
+<p>盘口是<strong>对外视图</strong>，订单簿是<strong>内部状态</strong>。前者为人类阅读优化（聚合、只留价格和量），后者为撮合正确性优化（保留每一张单的身份与先后）。混淆这两者，是设计撮合时最常见的错误起点。</p>
+</div>
+
+<h2>六、对照本仓库的真实支持情况</h2>
+
+<div class="table-wrap">
+<table>
+<thead><tr><th>枚举值</th><th>真能用吗</th><th>实际行为</th></tr></thead>
+<tbody>
+<tr><td><code>GTC</code></td><td>✅</td><td>先撮合，未吃完挂进订单簿</td></tr>
+<tr><td><code>IOC</code></td><td>✅</td><td>先撮合，未吃完发拒绝事件作废</td></tr>
+<tr><td><code>IOC_BUDGET</code></td><td>✅ 仅 BID</td><td>每档受预算约束，预算耗尽即停，剩余发拒绝事件</td></tr>
+<tr><td><code>FOK_BUDGET</code></td><td>✅</td><td>先扫描确认能全额成交，再执行；否则整单拒绝</td></tr>
+<tr><td><code>FOK</code></td><td>❌ <strong>未实现</strong></td><td>枚举里有，但落到 <code>default</code> 分支被拒绝</td></tr>
+</tbody>
+</table>
+</div>
+
+<div class="warn">
+<p><strong>这是这个仓库最容易踩的坑之一。</strong><code>OrderType</code> 枚举列了五个值，看起来都支持；但下单入口的 <code>switch</code> 只写了四个分支，<code>FOK</code> 旁边留着 <code>// TODO FOK support</code>，然后直接掉到 <code>default</code> 里被拒绝。</p>
+<p>教训不是「读代码要仔细」，而是：<strong>枚举里声明了什么，不等于系统支持了什么。</strong>判断一个交易所支持哪些订单类型，要看它有没有测试过、有没有文档承诺，不能看枚举。</p>
+</div>
+
+<h2>七、轮到你算</h2>
+
+<p>下面是几个具体场景。先自己在纸上算，再展开对答案。这几题是第 5 课的入场券——如果你能算出来，你其实已经在脑子里跑撮合循环了。</p>
+
+<details>
+<summary>场景 A：限价买 10，卖盘在限价内只有 6 个。分别写出 GTC / IOC / FOK 的结局。</summary>
+<pre><code>GTC → 成交 6，残量 4 挂进买盘链尾，等待未来对手
+IOC → 成交 6，残量 4 发 REJECT 作废，订单簿上不留痕迹
+FOK → 不成交，整单 10 全部 REJECT
+      （系统必须<span class="hit">先预览</span>确认拿不到 10 个，才会一笔不动）</code></pre>
+<p>关键差异：GTC 与 IOC 都成交了 6 个，区别只在残量；FOK 因为「拿不满」所以连那 6 个都不要。</p>
+</details>
+
+<details>
+<summary>场景 B：预算单 price=1000、size=10，卖盘依次是 104.50×3、104.60×3、104.70×10。买多少？</summary>
+<pre><code>第 1 档：104.50 × 3 = 313.5   → 累计 313.5，已吃 3 个
+第 2 档：104.60 × 3 = 313.8   → 累计 627.3，已吃 6 个
+第 3 档：104.70，预算还剩 372.7
+         可吃量 = floor(372.7 / 104.70) = 3   <span class="hit">向下取整，不能吃半手</span>
+         吃掉 3 个 = 314.1，累计 941.4
+         剩 4 个不吃了 —— 不是因为没量，是<span class="hit">撞到预算上限</span>
+
+结论：成交 9 个，总花费 941.4，未成交 1 个</code></pre>
+<p>这里有个反直觉点：<strong>残量的原因和三种 GTC/IOC 的情况都不同</strong>——它是「撞到自己的预算」停下的，不是「市场没量」。第 5 课会把「停机原因」和「残量处置」明确拆成两件事。</p>
+<p>另一点：预算单的每档可吃量是<strong>向下取整</strong>算出来的（<code>剩余预算 / 本档价格</code>），所以可能因为「买不起下一个最小单位」而提前停——这时候价格边界和数量边界都还没到，停下的原因是自己的钱包。</p>
+</details>
+
+<details>
+<summary>场景 C：这张预算单如果是 FOK_BUDGET，结局会怎样？</summary>
+<pre><code>预览阶段（不改状态）：算出吃满 10 个需要多少钱
+  104.50×3 + 104.60×3 + 104.70×4 = 313.5 + 313.8 + 418.8 = 1046.1
+
+1046.1 &gt; 1000（预算上限）→ <span class="hit">不满足，整单 REJECT，一笔不成交</span>
+
+对比 IOC_BUDGET：同样的市场、同样的预算，成交 9 个。
+差额就在「先确认还是边吃边看」。</code></pre>
+<p><strong>这就是 FOK 为什么必须有两套读法的原因。</strong>预览读法（不改状态）和消费读法（改状态）必须走<strong>同一个序列</strong>，否则预览结论和实际执行可能不一致，FOK 的原子性立刻失效。</p>
+</details>
+
+<div class="quiz-set">
+  <h3>自测 · 确保这课的词汇真的接住了</h3>
+
+  <div class="quiz" data-answer="B">
+    <p class="quiz-q">一张 IOC 买单吃掉部分量后，剩余部分会留在订单簿上吗？</p>
+    <ul class="quiz-options">
+      <li data-opt="A" data-why="留下来的是 GTC。IOC 的整个存在意义就是「不要留」。"><span class="opt-mark">A</span><span>会留下，等后续对手来把它吃掉</span></li>
+      <li data-opt="B" data-why="对。IOC 吃不完就发拒绝事件作废，订单簿上不留任何痕迹，这是它与 GTC 的唯一区别。"><span class="opt-mark">B</span><span>不会留，剩余量当场作废并发出拒绝</span></li>
+      <li data-opt="C" data-why="FOK 才是整单不成交；IOC 已经成交的那部分是有效的。"><span class="opt-mark">C</span><span>不会留，连带已成交部分一起被回滚</span></li>
+      <li data-opt="D" data-why="订单类型决定残量处置，价格是否交叉只决定能不能开始吃。"><span class="opt-mark">D</span><span>是否留下取决于限价是否与盘口交叉</span></li>
+    </ul>
+    <div class="quiz-feedback"><span class="verdict"></span><span class="why"></span></div>
+  </div>
+
+  <div class="quiz" data-answer="D">
+    <p class="quiz-q">预算单里的 <code>price</code> 字段，业务含义是什么？</p>
+    <ul class="quiz-options">
+      <li data-opt="A" data-why="那是普通限价单的含义，预算单把这个字段整体改掉了。"><span class="opt-mark">A</span><span>每单位可接受的最高成交单价</span></li>
+      <li data-opt="B" data-why="数量上限由 size 字段承载，不是 price。"><span class="opt-mark">B</span><span>本次希望成交的最大数量上限</span></li>
+      <li data-opt="C" data-why="预算不是保证金，也不参与杠杆计算。"><span class="opt-mark">C</span><span>撮合前必须冻结的保证金总额度</span></li>
+      <li data-opt="D" data-why="对。就是「我总共最多花这么多钱」，所以每档能否吃取决于预算余额，而不是单价比较。"><span class="opt-mark">D</span><span>整笔订单允许花费的金额总上限</span></li>
+    </ul>
+    <div class="quiz-feedback"><span class="verdict"></span><span class="why"></span></div>
+  </div>
+
+  <div class="quiz" data-answer="A">
+    <p class="quiz-q">交易所给被动方更低的手续费，最根本的目的是什么？</p>
+    <ul class="quiz-options">
+      <li data-opt="A" data-why="对。挂单提供了流动性、把盘口撑厚；费率差是激励手段，不是技术必然。"><span class="opt-mark">A</span><span>激励更多人挂单，从而维持盘口深度</span></li>
+      <li data-opt="B" data-why="恰恰相反，挂单是更慢的路径，交易所是在为「慢」付钱买深度。"><span class="opt-mark">B</span><span>因为挂单处理更快所以成本更低廉</span></li>
+      <li data-opt="C" data-why="被动方的资金在成交前已经冻结过，不存在额外风险成本。"><span class="opt-mark">C</span><span>因为挂单方承担了更大的资金风险</span></li>
+      <li data-opt="D" data-why="实现复杂度与费率无关，两者在代码里是对称处理的。"><span class="opt-mark">D</span><span>因为挂单的撮合实现复杂度更低些</span></li>
+    </ul>
+    <div class="quiz-feedback"><span class="verdict"></span><span class="why"></span></div>
+  </div>
+
+  <div class="quiz-progress"></div>
+</div>
+
+<h2>八、首选一手材料</h2>
+
+<div class="primary-source">
+先读 <a href="../../../learn/撮合/01-整体概览/01-撮合系统.md#0-术语表">本仓库主文档的第 0 节术语表</a>，它把 GTC/IOC/FOK/预算变体/ART/R1/R2 一次讲完，措辞和这门课保持一致。<br>
+外部对照：<a href="https://academy.binance.com/en/articles/how-to-place-a-time-in-force-order" target="_blank" rel="noopener">Binance Academy · Time in Force</a> —— 看真实交易所怎么定义 GTC/IOC/FOK，能帮你判断「本仓库的实现和主流口径一致吗」。
+</div>
+
+<ul class="diagram-links">
+  <li><a href="../../../learn/撮合/01-整体概览/撮合-订单生命周期.html" target="_blank" rel="noopener"><span class="d-title">撮合-订单生命周期</span></a><span class="d-desc">一张单可能处于哪些状态。看完这课再看，会更有实感。</span></li>
+</ul>
+
+<div class="ask-teacher">
+<strong>有疑问随时打断我。</strong>常见的好问题：「IOC 和市价单是什么关系？」「为什么卖单不能用预算语义？」「FOK 的手续费按成交收还是按整单收？」——都值得问。
+</div>
+
+<nav class="lesson-nav">
+  <a href="./0001-一笔单的全链路.html"><span class="nav-label">上一课</span>一笔单的全链路地图</a>
+  <a href="./0003-纯函数与四层边界.html" class="next"><span class="nav-label">下一课</span>撮合是纯函数：四层边界</a>
+</nav>
+
+</div>
+<script src="../assets/quiz.js"></script>
+<script src="../assets/course.js"></script>
+</body>
+</html>
