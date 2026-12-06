@@ -6,7 +6,7 @@
   <meta name="color-scheme" content="dark light">
   <meta name="generator" content="archify 3.3.4">
   <meta name="archify-reader-contract" content="declared-wide-v1">
-  <title>订单簿的数据结构</title>
+  <title>订单簿的数据结构（卖盘一侧）</title>
   <script>
     // Resolve the theme before first paint so light-preference users don't
     // see a dark flash. The toolbar script below re-applies with UI state.
@@ -6209,9 +6209,9 @@ OTHER DEALINGS IN THE FONT SOFTWARE.
            data-preset-badge-blueprint="蓝图 / 修订 01"
            data-preset-badge-editorial="编辑风格 / 现场笔记">
         <div class="pulse-dot"></div>
-        <h1>订单簿的数据结构</h1>
+        <h1>订单簿的数据结构（卖盘一侧）</h1>
       </div>
-      <p class="subtitle">树在左、链在右：价位的汇总信息在树里，订单本身在链上</p>
+      <p class="subtitle">树在左、链在右；买盘另有对称的一套，方向相反</p>
     </div>
 
     <script id="archify-explanations-data" type="application/json">{"art":"树的键是价格，值是 Bucket。它负责按价格查找，不持有任何订单对象。","bucket50":"一个价位一个 Bucket，记录该价位还剩多少量、几笔单。","bucket60":"同上。Bucket 数量等于价位数，不等于订单数。","bucket70":"同上。","head":"链头是独立维护的字段，取值是常数时间，不经过树。这点容易误解成由最低价 Bucket 算出来。","oa":"链表节点是一张订单，不是价位。","ob":"同价位第二张单，是链上的独立节点，与单A 共用一个 Bucket。","oc":"这一档最后一张单。Bucket 104.50 的 tail 指向它。","od":"换价位了，但仍是同一条链上的下一个节点。","oe":"链尾，它的 prev 为 null。"}</script>
@@ -6221,9 +6221,9 @@ OTHER DEALINGS IN THE FONT SOFTWARE.
     <!-- Main Diagram -->
     <div class="diagram-container" data-detail-level="read"
          data-preset-badge-editorial-plate="ARCHIFY / 图版 04">
-      <svg viewBox="0 0 825 938" role="img" lang="zh-CN" aria-labelledby="archify-diagram-title archify-diagram-description" data-animation="trace" data-preset="classic" data-quality-profile="showcase" data-node-ui="" data-reader-fit="intrinsic-height" data-reader-min-text="7.5" data-reader-primary-text="14">
-        <title id="archify-diagram-title">订单簿的数据结构</title>
-        <desc id="archify-diagram-description">树在左、链在右：价位的汇总信息在树里，订单本身在链上</desc>
+      <svg viewBox="0 0 873 938" role="img" lang="zh-CN" aria-labelledby="archify-diagram-title archify-diagram-description" data-animation="trace" data-preset="classic" data-quality-profile="showcase" data-node-ui="" data-reader-fit="intrinsic-height" data-reader-min-text="7.5" data-reader-primary-text="14">
+        <title id="archify-diagram-title">订单簿的数据结构（卖盘一侧）</title>
+        <desc id="archify-diagram-description">树在左、链在右；买盘另有对称的一套，方向相反</desc>
         <!-- Definitions -->
         <defs>
           <marker id="arrowhead" markerWidth="10" markerHeight="7" refX="9" refY="3.5" orient="auto">
@@ -6268,234 +6268,234 @@ OTHER DEALINGS IN THE FONT SOFTWARE.
         <rect width="100%" height="100%" fill="url(#grid)" />
 
         <!-- Boundaries (behind everything) -->
-        <rect data-graph-role="structural-frame" data-composition-frame-kind="region" data-composition-frame-id="0" data-composition-frame-label="价格索引侧（价位级）" x="48" y="230" width="450" height="458" rx="12" class="c-region" stroke-width="1"/>
+        <rect data-graph-role="structural-frame" data-composition-frame-kind="region" data-composition-frame-id="0" data-composition-frame-label="卖盘价格索引（价位级）" x="48" y="230" width="498" height="458" rx="12" class="c-region" stroke-width="1"/>
 
-        <rect data-graph-role="structural-frame" data-composition-frame-kind="region" data-composition-frame-id="1" data-composition-frame-label="订单链表侧（订单级）" x="590" y="48" width="195" height="822" rx="12" class="c-region" stroke-width="1"/>
+        <rect data-graph-role="structural-frame" data-composition-frame-kind="region" data-composition-frame-id="1" data-composition-frame-label="卖盘订单链表（订单级）" x="638" y="48" width="195" height="822" rx="12" class="c-region" stroke-width="1"/>
 
         <!-- Connection paths (before components for correct z-order) -->
         <g data-graph-role="automatic-crossover" style="--step:0">
-          <path data-graph-role="automatic-crossover-underlay" d="M 156 596 L 156 324 Q 156 316 164 316 L 326 316" fill="none" stroke="var(--mask)" stroke-width="5.5" stroke-linecap="round" stroke-linejoin="round" pointer-events="none"/>
-          <path data-edge-from="art" data-edge-to="bucket50" data-edge-label="104.50" data-edge-key="0" data-edge-id="art-b50" data-composition-points="156,596;156,316;326,316" data-composition-crossover="halo" data-composition-independent="true" d="M 156 596 L 156 324 Q 156 316 164 316 L 326 316" class="a-default" data-animate="edge" style="--step:0" stroke-width="1.5" marker-end="url(#arrowhead)"/>
+          <path data-graph-role="automatic-crossover-underlay" d="M 180 596 L 180 324 Q 180 316 188 316 L 374 316" fill="none" stroke="var(--mask)" stroke-width="5.5" stroke-linecap="round" stroke-linejoin="round" pointer-events="none"/>
+          <path data-edge-from="art" data-edge-to="bucket50" data-edge-label="104.50" data-edge-key="0" data-edge-id="art-b50" data-composition-points="180,596;180,316;374,316" data-composition-crossover="halo" data-composition-independent="true" d="M 180 596 L 180 324 Q 180 316 188 316 L 374 316" class="a-default" data-animate="edge" style="--step:0" stroke-width="1.5" marker-end="url(#arrowhead)"/>
         </g>
         <g data-graph-role="automatic-crossover" style="--step:1">
-          <path data-graph-role="automatic-crossover-underlay" d="M 178 596 L 178 472 Q 178 464 186 464 L 326 464" fill="none" stroke="var(--mask)" stroke-width="5.5" stroke-linecap="round" stroke-linejoin="round" pointer-events="none"/>
-          <path data-edge-from="art" data-edge-to="bucket60" data-edge-label="104.60" data-edge-key="1" data-edge-id="art-b60" data-composition-points="178,596;178,464;326,464" data-composition-crossover="halo" data-composition-independent="true" d="M 178 596 L 178 472 Q 178 464 186 464 L 326 464" class="a-default" data-animate="edge" style="--step:1" stroke-width="1.5" marker-end="url(#arrowhead)"/>
+          <path data-graph-role="automatic-crossover-underlay" d="M 202 596 L 202 472 Q 202 464 210 464 L 374 464" fill="none" stroke="var(--mask)" stroke-width="5.5" stroke-linecap="round" stroke-linejoin="round" pointer-events="none"/>
+          <path data-edge-from="art" data-edge-to="bucket60" data-edge-label="104.60" data-edge-key="1" data-edge-id="art-b60" data-composition-points="202,596;202,464;374,464" data-composition-crossover="halo" data-composition-independent="true" d="M 202 596 L 202 472 Q 202 464 210 464 L 374 464" class="a-default" data-animate="edge" style="--step:1" stroke-width="1.5" marker-end="url(#arrowhead)"/>
         </g>
         <g data-graph-role="automatic-crossover" style="--step:2">
-          <path data-graph-role="automatic-crossover-underlay" d="M 234 643 L 326 643" fill="none" stroke="var(--mask)" stroke-width="5.5" stroke-linecap="round" stroke-linejoin="round" pointer-events="none"/>
-          <path data-edge-from="art" data-edge-to="bucket70" data-edge-label="104.70" data-edge-key="2" data-edge-id="art-b70" data-composition-points="234,643;326,643" data-composition-crossover="halo" data-composition-independent="true" d="M 234 643 L 326 643" class="a-default" data-animate="edge" style="--step:2" stroke-width="1.5" marker-end="url(#arrowhead)"/>
+          <path data-graph-role="automatic-crossover-underlay" d="M 282 643 L 374 643" fill="none" stroke="var(--mask)" stroke-width="5.5" stroke-linecap="round" stroke-linejoin="round" pointer-events="none"/>
+          <path data-edge-from="art" data-edge-to="bucket70" data-edge-label="104.70" data-edge-key="2" data-edge-id="art-b70" data-composition-points="282,643;374,643" data-composition-crossover="halo" data-composition-independent="true" d="M 282 643 L 374 643" class="a-default" data-animate="edge" style="--step:2" stroke-width="1.5" marker-end="url(#arrowhead)"/>
         </g>
         <g data-graph-role="automatic-crossover" style="--step:3">
-          <path data-graph-role="automatic-crossover-underlay" d="M 468 296 L 568 296 Q 576 296 576 304 L 576 526 Q 576 534 584 534 L 620 534" fill="none" stroke="var(--mask)" stroke-width="5.8" stroke-linecap="round" stroke-linejoin="round" pointer-events="none"/>
-          <path data-edge-from="bucket50" data-edge-to="oc" data-edge-label="tail 指此" data-edge-key="3" data-edge-id="b50-oc" data-composition-points="468,296;576,296;576,534;620,534" data-composition-crossover="halo" data-composition-independent="true" d="M 468 296 L 568 296 Q 576 296 576 304 L 576 526 Q 576 534 584 534 L 620 534" class="a-emphasis" data-animate="edge" style="--step:3" stroke-width="1.8" marker-end="url(#arrowhead-emphasis)"/>
+          <path data-graph-role="automatic-crossover-underlay" d="M 516 296 L 616 296 Q 624 296 624 304 L 624 526 Q 624 534 632 534 L 668 534" fill="none" stroke="var(--mask)" stroke-width="5.8" stroke-linecap="round" stroke-linejoin="round" pointer-events="none"/>
+          <path data-edge-from="bucket50" data-edge-to="oc" data-edge-label="tail 指此" data-edge-key="3" data-edge-id="b50-oc" data-composition-points="516,296;624,296;624,534;668,534" data-composition-crossover="halo" data-composition-independent="true" d="M 516 296 L 616 296 Q 624 296 624 304 L 624 526 Q 624 534 632 534 L 668 534" class="a-emphasis" data-animate="edge" style="--step:3" stroke-width="1.8" marker-end="url(#arrowhead-emphasis)"/>
         </g>
         <g data-graph-role="automatic-crossover" style="--step:4">
-          <path data-graph-role="automatic-crossover-underlay" d="M 468 464 L 550 464 Q 558 464 558 472 L 558 666 Q 558 674 566 674 L 620 674" fill="none" stroke="var(--mask)" stroke-width="5.8" stroke-linecap="round" stroke-linejoin="round" pointer-events="none"/>
-          <path data-edge-from="bucket60" data-edge-to="od" data-edge-label="tail 指此" data-edge-key="4" data-edge-id="b60-od" data-composition-points="468,464;558,464;558,674;620,674" data-composition-crossover="halo" data-composition-independent="true" d="M 468 464 L 550 464 Q 558 464 558 472 L 558 666 Q 558 674 566 674 L 620 674" class="a-emphasis" data-animate="edge" style="--step:4" stroke-width="1.8" marker-end="url(#arrowhead-emphasis)"/>
+          <path data-graph-role="automatic-crossover-underlay" d="M 516 464 L 598 464 Q 606 464 606 472 L 606 666 Q 606 674 614 674 L 668 674" fill="none" stroke="var(--mask)" stroke-width="5.8" stroke-linecap="round" stroke-linejoin="round" pointer-events="none"/>
+          <path data-edge-from="bucket60" data-edge-to="od" data-edge-label="tail 指此" data-edge-key="4" data-edge-id="b60-od" data-composition-points="516,464;606,464;606,674;668,674" data-composition-crossover="halo" data-composition-independent="true" d="M 516 464 L 598 464 Q 606 464 606 472 L 606 666 Q 606 674 614 674 L 668 674" class="a-emphasis" data-animate="edge" style="--step:4" stroke-width="1.8" marker-end="url(#arrowhead-emphasis)"/>
         </g>
         <g data-graph-role="automatic-crossover" style="--step:5">
-          <path data-graph-role="automatic-crossover-underlay" d="M 452 668 L 452 786 Q 452 794 460 794 L 620 794" fill="none" stroke="var(--mask)" stroke-width="5.8" stroke-linecap="round" stroke-linejoin="round" pointer-events="none"/>
-          <path data-edge-from="bucket70" data-edge-to="oe" data-edge-label="tail 指此" data-edge-key="5" data-edge-id="b70-oe" data-composition-points="452,668;452,794;620,794" data-composition-crossover="halo" data-composition-independent="true" d="M 452 668 L 452 786 Q 452 794 460 794 L 620 794" class="a-emphasis" data-animate="edge" style="--step:5" stroke-width="1.8" marker-end="url(#arrowhead-emphasis)"/>
+          <path data-graph-role="automatic-crossover-underlay" d="M 500 668 L 500 786 Q 500 794 508 794 L 668 794" fill="none" stroke="var(--mask)" stroke-width="5.8" stroke-linecap="round" stroke-linejoin="round" pointer-events="none"/>
+          <path data-edge-from="bucket70" data-edge-to="oe" data-edge-label="tail 指此" data-edge-key="5" data-edge-id="b70-oe" data-composition-points="500,668;500,794;668,794" data-composition-crossover="halo" data-composition-independent="true" d="M 500 668 L 500 786 Q 500 794 508 794 L 668 794" class="a-emphasis" data-animate="edge" style="--step:5" stroke-width="1.8" marker-end="url(#arrowhead-emphasis)"/>
         </g>
         <g data-graph-role="automatic-crossover" style="--step:6">
-          <path data-graph-role="automatic-crossover-underlay" d="M 687.5 150 L 687.5 218" fill="none" stroke="var(--mask)" stroke-width="5.8" stroke-linecap="round" stroke-linejoin="round" pointer-events="none"/>
-          <path data-edge-from="head" data-edge-to="oa" data-edge-label="指链头" data-edge-key="6" data-edge-id="head-oa" data-composition-points="687.5,150;687.5,218" data-composition-crossover="halo" data-composition-independent="true" d="M 687.5 150 L 687.5 218" class="a-emphasis" data-animate="edge" style="--step:6" stroke-width="1.8" marker-end="url(#arrowhead-emphasis)"/>
+          <path data-graph-role="automatic-crossover-underlay" d="M 735.5 150 L 735.5 218" fill="none" stroke="var(--mask)" stroke-width="5.8" stroke-linecap="round" stroke-linejoin="round" pointer-events="none"/>
+          <path data-edge-from="head" data-edge-to="oa" data-edge-label="指链头" data-edge-key="6" data-edge-id="head-oa" data-composition-points="735.5,150;735.5,218" data-composition-crossover="halo" data-composition-independent="true" d="M 735.5 150 L 735.5 218" class="a-emphasis" data-animate="edge" style="--step:6" stroke-width="1.8" marker-end="url(#arrowhead-emphasis)"/>
         </g>
         <g data-graph-role="automatic-crossover" style="--step:7">
-          <path data-graph-role="automatic-crossover-underlay" d="M 687.5 290 L 687.5 358" fill="none" stroke="var(--mask)" stroke-width="5.8" stroke-linecap="round" stroke-linejoin="round" pointer-events="none"/>
-          <path data-edge-from="oa" data-edge-to="ob" data-edge-label="prev" data-edge-key="7" data-edge-id="oa-ob" data-composition-points="687.5,290;687.5,358" data-composition-crossover="halo" data-composition-independent="true" d="M 687.5 290 L 687.5 358" class="a-emphasis" data-animate="edge" style="--step:7" stroke-width="1.8" marker-end="url(#arrowhead-emphasis)"/>
+          <path data-graph-role="automatic-crossover-underlay" d="M 735.5 290 L 735.5 358" fill="none" stroke="var(--mask)" stroke-width="5.8" stroke-linecap="round" stroke-linejoin="round" pointer-events="none"/>
+          <path data-edge-from="oa" data-edge-to="ob" data-edge-label="prev" data-edge-key="7" data-edge-id="oa-ob" data-composition-points="735.5,290;735.5,358" data-composition-crossover="halo" data-composition-independent="true" d="M 735.5 290 L 735.5 358" class="a-emphasis" data-animate="edge" style="--step:7" stroke-width="1.8" marker-end="url(#arrowhead-emphasis)"/>
         </g>
         <g data-graph-role="automatic-crossover" style="--step:8">
-          <path data-graph-role="automatic-crossover-underlay" d="M 687.5 430 L 687.5 498" fill="none" stroke="var(--mask)" stroke-width="5.8" stroke-linecap="round" stroke-linejoin="round" pointer-events="none"/>
-          <path data-edge-from="ob" data-edge-to="oc" data-edge-label="prev" data-edge-key="8" data-edge-id="ob-oc" data-composition-points="687.5,430;687.5,498" data-composition-crossover="halo" data-composition-independent="true" d="M 687.5 430 L 687.5 498" class="a-emphasis" data-animate="edge" style="--step:8" stroke-width="1.8" marker-end="url(#arrowhead-emphasis)"/>
+          <path data-graph-role="automatic-crossover-underlay" d="M 735.5 430 L 735.5 498" fill="none" stroke="var(--mask)" stroke-width="5.8" stroke-linecap="round" stroke-linejoin="round" pointer-events="none"/>
+          <path data-edge-from="ob" data-edge-to="oc" data-edge-label="prev" data-edge-key="8" data-edge-id="ob-oc" data-composition-points="735.5,430;735.5,498" data-composition-crossover="halo" data-composition-independent="true" d="M 735.5 430 L 735.5 498" class="a-emphasis" data-animate="edge" style="--step:8" stroke-width="1.8" marker-end="url(#arrowhead-emphasis)"/>
         </g>
         <g data-graph-role="automatic-crossover" style="--step:9">
-          <path data-graph-role="automatic-crossover-underlay" d="M 687.5 570 L 687.5 638" fill="none" stroke="var(--mask)" stroke-width="5.8" stroke-linecap="round" stroke-linejoin="round" pointer-events="none"/>
-          <path data-edge-from="oc" data-edge-to="od" data-edge-label="prev 跨档" data-edge-key="9" data-edge-id="oc-od" data-composition-points="687.5,570;687.5,638" data-composition-crossover="halo" data-composition-independent="true" d="M 687.5 570 L 687.5 638" class="a-emphasis" data-animate="edge" style="--step:9" stroke-width="1.8" marker-end="url(#arrowhead-emphasis)"/>
+          <path data-graph-role="automatic-crossover-underlay" d="M 735.5 570 L 735.5 638" fill="none" stroke="var(--mask)" stroke-width="5.8" stroke-linecap="round" stroke-linejoin="round" pointer-events="none"/>
+          <path data-edge-from="oc" data-edge-to="od" data-edge-label="prev 跨档" data-edge-key="9" data-edge-id="oc-od" data-composition-points="735.5,570;735.5,638" data-composition-crossover="halo" data-composition-independent="true" d="M 735.5 570 L 735.5 638" class="a-emphasis" data-animate="edge" style="--step:9" stroke-width="1.8" marker-end="url(#arrowhead-emphasis)"/>
         </g>
         <g data-graph-role="automatic-crossover" style="--step:10">
-          <path data-graph-role="automatic-crossover-underlay" d="M 687.5 710 L 687.5 778" fill="none" stroke="var(--mask)" stroke-width="5.8" stroke-linecap="round" stroke-linejoin="round" pointer-events="none"/>
-          <path data-edge-from="od" data-edge-to="oe" data-edge-label="prev 跨档" data-edge-key="10" data-edge-id="od-oe" data-composition-points="687.5,710;687.5,778" data-composition-crossover="halo" data-composition-independent="true" d="M 687.5 710 L 687.5 778" class="a-emphasis" data-animate="edge" style="--step:10" stroke-width="1.8" marker-end="url(#arrowhead-emphasis)"/>
+          <path data-graph-role="automatic-crossover-underlay" d="M 735.5 710 L 735.5 778" fill="none" stroke="var(--mask)" stroke-width="5.8" stroke-linecap="round" stroke-linejoin="round" pointer-events="none"/>
+          <path data-edge-from="od" data-edge-to="oe" data-edge-label="prev 跨档" data-edge-key="10" data-edge-id="od-oe" data-composition-points="735.5,710;735.5,778" data-composition-crossover="halo" data-composition-independent="true" d="M 735.5 710 L 735.5 778" class="a-emphasis" data-animate="edge" style="--step:10" stroke-width="1.8" marker-end="url(#arrowhead-emphasis)"/>
         </g>
 
         <!-- Components -->
-        <g id="node-art" data-node-id="art" data-node-label="价格索引 ART 树" tabindex="0" role="button" aria-label="聚焦价格索引 ART 树，按价格定位档位, 价格索引侧（价位级）" aria-pressed="false" data-node-kind="backend" data-node-sublabel="按价格定位档位" data-node-tag="只存汇总，不存订单" data-node-context="价格索引侧（价位级）">
-          <title>价格索引 ART 树 · 按价格定位档位 · 价格索引侧（价位级） · 只存汇总，不存订单</title>
-          <rect x="78" y="596" width="156" height="72" rx="8" class="c-mask"/>
-          <rect x="78" y="596" width="156" height="72" rx="8" class="c-backend" data-animate="node" style="--step:0" stroke-width="1.5"/>
+        <g id="node-art" data-node-id="art" data-node-label="卖盘价格索引 ART 树" tabindex="0" role="button" aria-label="聚焦卖盘价格索引 ART 树，askPriceBuckets，按价格定位档位, 卖盘价格索引（价位级）" aria-pressed="false" data-node-kind="backend" data-node-sublabel="askPriceBuckets，按价格定位档位" data-node-tag="只存汇总，不存订单" data-node-context="卖盘价格索引（价位级）">
+          <title>卖盘价格索引 ART 树 · askPriceBuckets，按价格定位档位 · 卖盘价格索引（价位级） · 只存汇总，不存订单</title>
+          <rect x="78" y="596" width="204" height="72" rx="8" class="c-mask"/>
+          <rect x="78" y="596" width="204" height="72" rx="8" class="c-backend" data-animate="node" style="--step:0" stroke-width="1.5"/>
           
-          <text data-node-label="" data-detail-anchor="" x="156" y="630" class="t-primary" font-size="12" font-weight="600" text-anchor="middle">价格索引 ART 树</text>
-        <text data-detail="context" x="156" y="646" class="t-muted" font-size="10.5" text-anchor="middle">按价格定位档位</text>
-        <text data-detail="fine" x="156" y="660" class="t-backend" font-size="7" text-anchor="middle">只存汇总，不存订单</text>
+          <text data-node-label="" data-detail-anchor="" x="180" y="630" class="t-primary" font-size="13.6" font-weight="600" text-anchor="middle">卖盘价格索引 ART 树</text>
+        <text data-detail="context" x="180" y="646" class="t-muted" font-size="10.5" text-anchor="middle">askPriceBuckets，按价格定位档位</text>
+        <text data-detail="fine" x="180" y="660" class="t-backend" font-size="7" text-anchor="middle">只存汇总，不存订单</text>
         </g>
 
-        <g id="node-bucket50" data-node-id="bucket50" data-node-label="Bucket 104.50" tabindex="0" role="button" aria-label="聚焦Bucket 104.50，量 300 / 3 笔, 价格索引侧（价位级）" aria-pressed="false" data-node-kind="database" data-node-sublabel="量 300 / 3 笔" data-node-tag="价位汇总" data-node-context="价格索引侧（价位级）">
-          <title>Bucket 104.50 · 量 300 / 3 笔 · 价格索引侧（价位级） · 价位汇总</title>
-          <rect x="326" y="260" width="142" height="72" rx="8" class="c-mask"/>
-          <rect x="326" y="260" width="142" height="72" rx="8" class="c-database" data-animate="node" style="--step:1" stroke-width="1.5"/>
-          <g aria-hidden="true" data-semantic-sigil="database" class="semantic-sigil s-database" transform="translate(332 266) scale(0.6875)">
+        <g id="node-bucket50" data-node-id="bucket50" data-node-label="Bucket 104.50" tabindex="0" role="button" aria-label="聚焦Bucket 104.50，量 300 / 3 笔, 卖盘价格索引（价位级）" aria-pressed="false" data-node-kind="database" data-node-sublabel="量 300 / 3 笔" data-node-tag="价位汇总" data-node-context="卖盘价格索引（价位级）">
+          <title>Bucket 104.50 · 量 300 / 3 笔 · 卖盘价格索引（价位级） · 价位汇总</title>
+          <rect x="374" y="260" width="142" height="72" rx="8" class="c-mask"/>
+          <rect x="374" y="260" width="142" height="72" rx="8" class="c-database" data-animate="node" style="--step:1" stroke-width="1.5"/>
+          <g aria-hidden="true" data-semantic-sigil="database" class="semantic-sigil s-database" transform="translate(380 266) scale(0.6875)">
             <ellipse cx="8" cy="4" rx="5" ry="2"/>
             <path d="M3 4v8c0 1.1 2.2 2 5 2s5-.9 5-2V4M3 8c0 1.1 2.2 2 5 2s5-.9 5-2"/>
           </g>
-          <text data-node-label="" data-detail-anchor="" x="397" y="294" class="t-primary" font-size="12" font-weight="600" text-anchor="middle">Bucket 104.50</text>
-        <text data-detail="context" x="397" y="310" class="t-muted" font-size="10.5" text-anchor="middle">量 300 / 3 笔</text>
-        <text data-detail="fine" x="397" y="324" class="t-database" font-size="7" text-anchor="middle">价位汇总</text>
+          <text data-node-label="" data-detail-anchor="" x="445" y="294" class="t-primary" font-size="12" font-weight="600" text-anchor="middle">Bucket 104.50</text>
+        <text data-detail="context" x="445" y="310" class="t-muted" font-size="10.5" text-anchor="middle">量 300 / 3 笔</text>
+        <text data-detail="fine" x="445" y="324" class="t-database" font-size="7" text-anchor="middle">价位汇总</text>
         </g>
 
-        <g id="node-bucket60" data-node-id="bucket60" data-node-label="Bucket 104.60" tabindex="0" role="button" aria-label="聚焦Bucket 104.60，量 100 / 1 笔, 价格索引侧（价位级）" aria-pressed="false" data-node-kind="database" data-node-sublabel="量 100 / 1 笔" data-node-tag="价位汇总" data-node-context="价格索引侧（价位级）">
-          <title>Bucket 104.60 · 量 100 / 1 笔 · 价格索引侧（价位级） · 价位汇总</title>
-          <rect x="326" y="428" width="142" height="72" rx="8" class="c-mask"/>
-          <rect x="326" y="428" width="142" height="72" rx="8" class="c-database" data-animate="node" style="--step:2" stroke-width="1.5"/>
-          <g aria-hidden="true" data-semantic-sigil="database" class="semantic-sigil s-database" transform="translate(332 434) scale(0.6875)">
+        <g id="node-bucket60" data-node-id="bucket60" data-node-label="Bucket 104.60" tabindex="0" role="button" aria-label="聚焦Bucket 104.60，量 100 / 1 笔, 卖盘价格索引（价位级）" aria-pressed="false" data-node-kind="database" data-node-sublabel="量 100 / 1 笔" data-node-tag="价位汇总" data-node-context="卖盘价格索引（价位级）">
+          <title>Bucket 104.60 · 量 100 / 1 笔 · 卖盘价格索引（价位级） · 价位汇总</title>
+          <rect x="374" y="428" width="142" height="72" rx="8" class="c-mask"/>
+          <rect x="374" y="428" width="142" height="72" rx="8" class="c-database" data-animate="node" style="--step:2" stroke-width="1.5"/>
+          <g aria-hidden="true" data-semantic-sigil="database" class="semantic-sigil s-database" transform="translate(380 434) scale(0.6875)">
             <ellipse cx="8" cy="4" rx="5" ry="2"/>
             <path d="M3 4v8c0 1.1 2.2 2 5 2s5-.9 5-2V4M3 8c0 1.1 2.2 2 5 2s5-.9 5-2"/>
           </g>
-          <text data-node-label="" data-detail-anchor="" x="397" y="462" class="t-primary" font-size="12" font-weight="600" text-anchor="middle">Bucket 104.60</text>
-        <text data-detail="context" x="397" y="478" class="t-muted" font-size="10.5" text-anchor="middle">量 100 / 1 笔</text>
-        <text data-detail="fine" x="397" y="492" class="t-database" font-size="7" text-anchor="middle">价位汇总</text>
+          <text data-node-label="" data-detail-anchor="" x="445" y="462" class="t-primary" font-size="12" font-weight="600" text-anchor="middle">Bucket 104.60</text>
+        <text data-detail="context" x="445" y="478" class="t-muted" font-size="10.5" text-anchor="middle">量 100 / 1 笔</text>
+        <text data-detail="fine" x="445" y="492" class="t-database" font-size="7" text-anchor="middle">价位汇总</text>
         </g>
 
-        <g id="node-bucket70" data-node-id="bucket70" data-node-label="Bucket 104.70" tabindex="0" role="button" aria-label="聚焦Bucket 104.70，量 50 / 1 笔, 价格索引侧（价位级）" aria-pressed="false" data-node-kind="database" data-node-sublabel="量 50 / 1 笔" data-node-tag="价位汇总" data-node-context="价格索引侧（价位级）">
-          <title>Bucket 104.70 · 量 50 / 1 笔 · 价格索引侧（价位级） · 价位汇总</title>
-          <rect x="326" y="596" width="142" height="72" rx="8" class="c-mask"/>
-          <rect x="326" y="596" width="142" height="72" rx="8" class="c-database" data-animate="node" style="--step:3" stroke-width="1.5"/>
-          <g aria-hidden="true" data-semantic-sigil="database" class="semantic-sigil s-database" transform="translate(332 602) scale(0.6875)">
+        <g id="node-bucket70" data-node-id="bucket70" data-node-label="Bucket 104.70" tabindex="0" role="button" aria-label="聚焦Bucket 104.70，量 50 / 1 笔, 卖盘价格索引（价位级）" aria-pressed="false" data-node-kind="database" data-node-sublabel="量 50 / 1 笔" data-node-tag="价位汇总" data-node-context="卖盘价格索引（价位级）">
+          <title>Bucket 104.70 · 量 50 / 1 笔 · 卖盘价格索引（价位级） · 价位汇总</title>
+          <rect x="374" y="596" width="142" height="72" rx="8" class="c-mask"/>
+          <rect x="374" y="596" width="142" height="72" rx="8" class="c-database" data-animate="node" style="--step:3" stroke-width="1.5"/>
+          <g aria-hidden="true" data-semantic-sigil="database" class="semantic-sigil s-database" transform="translate(380 602) scale(0.6875)">
             <ellipse cx="8" cy="4" rx="5" ry="2"/>
             <path d="M3 4v8c0 1.1 2.2 2 5 2s5-.9 5-2V4M3 8c0 1.1 2.2 2 5 2s5-.9 5-2"/>
           </g>
-          <text data-node-label="" data-detail-anchor="" x="397" y="630" class="t-primary" font-size="12" font-weight="600" text-anchor="middle">Bucket 104.70</text>
-        <text data-detail="context" x="397" y="646" class="t-muted" font-size="10.5" text-anchor="middle">量 50 / 1 笔</text>
-        <text data-detail="fine" x="397" y="660" class="t-database" font-size="7" text-anchor="middle">价位汇总</text>
+          <text data-node-label="" data-detail-anchor="" x="445" y="630" class="t-primary" font-size="12" font-weight="600" text-anchor="middle">Bucket 104.70</text>
+        <text data-detail="context" x="445" y="646" class="t-muted" font-size="10.5" text-anchor="middle">量 50 / 1 笔</text>
+        <text data-detail="fine" x="445" y="660" class="t-database" font-size="7" text-anchor="middle">价位汇总</text>
         </g>
 
-        <g id="node-head" data-node-id="head" data-node-label="bestAskOrder" tabindex="0" role="button" aria-label="聚焦bestAskOrder，独立字段，直接指链头, 订单链表侧（订单级）" aria-pressed="false" data-node-kind="database" data-node-sublabel="独立字段，直接指链头" data-node-tag="不从 Bucket 推导" data-node-context="订单链表侧（订单级）">
-          <title>bestAskOrder · 独立字段，直接指链头 · 订单链表侧（订单级） · 不从 Bucket 推导</title>
-          <rect x="620" y="78" width="135" height="72" rx="8" class="c-mask"/>
-          <rect x="620" y="78" width="135" height="72" rx="8" class="c-database" data-animate="node" style="--step:6" stroke-width="1.5"/>
-          <g aria-hidden="true" data-semantic-sigil="database" class="semantic-sigil s-database" transform="translate(626 84) scale(0.6875)">
+        <g id="node-head" data-node-id="head" data-node-label="bestAskOrder" tabindex="0" role="button" aria-label="聚焦bestAskOrder，卖盘链头，独立字段, 卖盘订单链表（订单级）" aria-pressed="false" data-node-kind="database" data-node-sublabel="卖盘链头，独立字段" data-node-tag="买盘另有 bestBidOrder" data-node-context="卖盘订单链表（订单级）">
+          <title>bestAskOrder · 卖盘链头，独立字段 · 卖盘订单链表（订单级） · 买盘另有 bestBidOrder</title>
+          <rect x="668" y="78" width="135" height="72" rx="8" class="c-mask"/>
+          <rect x="668" y="78" width="135" height="72" rx="8" class="c-database" data-animate="node" style="--step:6" stroke-width="1.5"/>
+          <g aria-hidden="true" data-semantic-sigil="database" class="semantic-sigil s-database" transform="translate(674 84) scale(0.6875)">
             <ellipse cx="8" cy="4" rx="5" ry="2"/>
             <path d="M3 4v8c0 1.1 2.2 2 5 2s5-.9 5-2V4M3 8c0 1.1 2.2 2 5 2s5-.9 5-2"/>
           </g>
-          <text data-node-label="" data-detail-anchor="" x="687.5" y="112" class="t-primary" font-size="12" font-weight="600" text-anchor="middle">bestAskOrder</text>
-        <text data-detail="context" x="687.5" y="128" class="t-muted" font-size="10.5" text-anchor="middle">独立字段，直接指链头</text>
-        <text data-detail="fine" x="687.5" y="142" class="t-database" font-size="7" text-anchor="middle">不从 Bucket 推导</text>
+          <text data-node-label="" data-detail-anchor="" x="735.5" y="112" class="t-primary" font-size="12" font-weight="600" text-anchor="middle">bestAskOrder</text>
+        <text data-detail="context" x="735.5" y="128" class="t-muted" font-size="10.5" text-anchor="middle">卖盘链头，独立字段</text>
+        <text data-detail="fine" x="735.5" y="142" class="t-database" font-size="7" text-anchor="middle">买盘另有 bestBidOrder</text>
         </g>
 
-        <g id="node-oa" data-node-id="oa" data-node-label="单A · 104.50" tabindex="0" role="button" aria-label="聚焦单A · 104.50，最早挂, 订单链表侧（订单级）" aria-pressed="false" data-node-kind="backend" data-node-sublabel="最早挂" data-node-tag="链表的节点" data-node-context="订单链表侧（订单级）">
-          <title>单A · 104.50 · 最早挂 · 订单链表侧（订单级） · 链表的节点</title>
-          <rect x="620" y="218" width="135" height="72" rx="8" class="c-mask"/>
-          <rect x="620" y="218" width="135" height="72" rx="8" class="c-backend" data-animate="node" style="--step:7" stroke-width="1.5"/>
-          <g aria-hidden="true" data-semantic-sigil="backend" class="semantic-sigil s-backend" transform="translate(626 224) scale(0.6875)">
+        <g id="node-oa" data-node-id="oa" data-node-label="单A · 104.50" tabindex="0" role="button" aria-label="聚焦单A · 104.50，最早挂, 卖盘订单链表（订单级）" aria-pressed="false" data-node-kind="backend" data-node-sublabel="最早挂" data-node-tag="链表的节点" data-node-context="卖盘订单链表（订单级）">
+          <title>单A · 104.50 · 最早挂 · 卖盘订单链表（订单级） · 链表的节点</title>
+          <rect x="668" y="218" width="135" height="72" rx="8" class="c-mask"/>
+          <rect x="668" y="218" width="135" height="72" rx="8" class="c-backend" data-animate="node" style="--step:7" stroke-width="1.5"/>
+          <g aria-hidden="true" data-semantic-sigil="backend" class="semantic-sigil s-backend" transform="translate(674 224) scale(0.6875)">
             <path d="M6 3 3 8l3 5M10 3l3 5-3 5"/>
           </g>
-          <text data-node-label="" data-detail-anchor="" x="687.5" y="252" class="t-primary" font-size="12" font-weight="600" text-anchor="middle">单A · 104.50</text>
-        <text data-detail="context" x="687.5" y="268" class="t-muted" font-size="10.5" text-anchor="middle">最早挂</text>
-        <text data-detail="fine" x="687.5" y="282" class="t-backend" font-size="7" text-anchor="middle">链表的节点</text>
+          <text data-node-label="" data-detail-anchor="" x="735.5" y="252" class="t-primary" font-size="12" font-weight="600" text-anchor="middle">单A · 104.50</text>
+        <text data-detail="context" x="735.5" y="268" class="t-muted" font-size="10.5" text-anchor="middle">最早挂</text>
+        <text data-detail="fine" x="735.5" y="282" class="t-backend" font-size="7" text-anchor="middle">链表的节点</text>
         </g>
 
-        <g id="node-ob" data-node-id="ob" data-node-label="单B · 104.50" tabindex="0" role="button" aria-label="聚焦单B · 104.50，次早挂, 订单链表侧（订单级）" aria-pressed="false" data-node-kind="backend" data-node-sublabel="次早挂" data-node-tag="链表的节点" data-node-context="订单链表侧（订单级）">
-          <title>单B · 104.50 · 次早挂 · 订单链表侧（订单级） · 链表的节点</title>
-          <rect x="620" y="358" width="135" height="72" rx="8" class="c-mask"/>
-          <rect x="620" y="358" width="135" height="72" rx="8" class="c-backend" data-animate="node" style="--step:8" stroke-width="1.5"/>
-          <g aria-hidden="true" data-semantic-sigil="backend" class="semantic-sigil s-backend" transform="translate(626 364) scale(0.6875)">
+        <g id="node-ob" data-node-id="ob" data-node-label="单B · 104.50" tabindex="0" role="button" aria-label="聚焦单B · 104.50，次早挂, 卖盘订单链表（订单级）" aria-pressed="false" data-node-kind="backend" data-node-sublabel="次早挂" data-node-tag="链表的节点" data-node-context="卖盘订单链表（订单级）">
+          <title>单B · 104.50 · 次早挂 · 卖盘订单链表（订单级） · 链表的节点</title>
+          <rect x="668" y="358" width="135" height="72" rx="8" class="c-mask"/>
+          <rect x="668" y="358" width="135" height="72" rx="8" class="c-backend" data-animate="node" style="--step:8" stroke-width="1.5"/>
+          <g aria-hidden="true" data-semantic-sigil="backend" class="semantic-sigil s-backend" transform="translate(674 364) scale(0.6875)">
             <path d="M6 3 3 8l3 5M10 3l3 5-3 5"/>
           </g>
-          <text data-node-label="" data-detail-anchor="" x="687.5" y="392" class="t-primary" font-size="12" font-weight="600" text-anchor="middle">单B · 104.50</text>
-        <text data-detail="context" x="687.5" y="408" class="t-muted" font-size="10.5" text-anchor="middle">次早挂</text>
-        <text data-detail="fine" x="687.5" y="422" class="t-backend" font-size="7" text-anchor="middle">链表的节点</text>
+          <text data-node-label="" data-detail-anchor="" x="735.5" y="392" class="t-primary" font-size="12" font-weight="600" text-anchor="middle">单B · 104.50</text>
+        <text data-detail="context" x="735.5" y="408" class="t-muted" font-size="10.5" text-anchor="middle">次早挂</text>
+        <text data-detail="fine" x="735.5" y="422" class="t-backend" font-size="7" text-anchor="middle">链表的节点</text>
         </g>
 
-        <g id="node-oc" data-node-id="oc" data-node-label="单C · 104.50" tabindex="0" role="button" aria-label="聚焦单C · 104.50，该档最新, 订单链表侧（订单级）" aria-pressed="false" data-node-kind="backend" data-node-sublabel="该档最新" data-node-tag="104.50 的 tail" data-node-context="订单链表侧（订单级）">
-          <title>单C · 104.50 · 该档最新 · 订单链表侧（订单级） · 104.50 的 tail</title>
-          <rect x="620" y="498" width="135" height="72" rx="8" class="c-mask"/>
-          <rect x="620" y="498" width="135" height="72" rx="8" class="c-backend" data-animate="node" style="--step:4" stroke-width="1.5"/>
-          <g aria-hidden="true" data-semantic-sigil="backend" class="semantic-sigil s-backend" transform="translate(626 504) scale(0.6875)">
+        <g id="node-oc" data-node-id="oc" data-node-label="单C · 104.50" tabindex="0" role="button" aria-label="聚焦单C · 104.50，该档最新, 卖盘订单链表（订单级）" aria-pressed="false" data-node-kind="backend" data-node-sublabel="该档最新" data-node-tag="104.50 的 tail" data-node-context="卖盘订单链表（订单级）">
+          <title>单C · 104.50 · 该档最新 · 卖盘订单链表（订单级） · 104.50 的 tail</title>
+          <rect x="668" y="498" width="135" height="72" rx="8" class="c-mask"/>
+          <rect x="668" y="498" width="135" height="72" rx="8" class="c-backend" data-animate="node" style="--step:4" stroke-width="1.5"/>
+          <g aria-hidden="true" data-semantic-sigil="backend" class="semantic-sigil s-backend" transform="translate(674 504) scale(0.6875)">
             <path d="M6 3 3 8l3 5M10 3l3 5-3 5"/>
           </g>
-          <text data-node-label="" data-detail-anchor="" x="687.5" y="532" class="t-primary" font-size="12" font-weight="600" text-anchor="middle">单C · 104.50</text>
-        <text data-detail="context" x="687.5" y="548" class="t-muted" font-size="10.5" text-anchor="middle">该档最新</text>
-        <text data-detail="fine" x="687.5" y="562" class="t-backend" font-size="7" text-anchor="middle">104.50 的 tail</text>
+          <text data-node-label="" data-detail-anchor="" x="735.5" y="532" class="t-primary" font-size="12" font-weight="600" text-anchor="middle">单C · 104.50</text>
+        <text data-detail="context" x="735.5" y="548" class="t-muted" font-size="10.5" text-anchor="middle">该档最新</text>
+        <text data-detail="fine" x="735.5" y="562" class="t-backend" font-size="7" text-anchor="middle">104.50 的 tail</text>
         </g>
 
-        <g id="node-od" data-node-id="od" data-node-label="单D · 104.60" tabindex="0" role="button" aria-label="聚焦单D · 104.60，该档唯一, 订单链表侧（订单级）" aria-pressed="false" data-node-kind="backend" data-node-sublabel="该档唯一" data-node-tag="104.60 的 tail" data-node-context="订单链表侧（订单级）">
-          <title>单D · 104.60 · 该档唯一 · 订单链表侧（订单级） · 104.60 的 tail</title>
-          <rect x="620" y="638" width="135" height="72" rx="8" class="c-mask"/>
-          <rect x="620" y="638" width="135" height="72" rx="8" class="c-backend" data-animate="node" style="--step:5" stroke-width="1.5"/>
-          <g aria-hidden="true" data-semantic-sigil="backend" class="semantic-sigil s-backend" transform="translate(626 644) scale(0.6875)">
+        <g id="node-od" data-node-id="od" data-node-label="单D · 104.60" tabindex="0" role="button" aria-label="聚焦单D · 104.60，该档唯一, 卖盘订单链表（订单级）" aria-pressed="false" data-node-kind="backend" data-node-sublabel="该档唯一" data-node-tag="104.60 的 tail" data-node-context="卖盘订单链表（订单级）">
+          <title>单D · 104.60 · 该档唯一 · 卖盘订单链表（订单级） · 104.60 的 tail</title>
+          <rect x="668" y="638" width="135" height="72" rx="8" class="c-mask"/>
+          <rect x="668" y="638" width="135" height="72" rx="8" class="c-backend" data-animate="node" style="--step:5" stroke-width="1.5"/>
+          <g aria-hidden="true" data-semantic-sigil="backend" class="semantic-sigil s-backend" transform="translate(674 644) scale(0.6875)">
             <path d="M6 3 3 8l3 5M10 3l3 5-3 5"/>
           </g>
-          <text data-node-label="" data-detail-anchor="" x="687.5" y="672" class="t-primary" font-size="12" font-weight="600" text-anchor="middle">单D · 104.60</text>
-        <text data-detail="context" x="687.5" y="688" class="t-muted" font-size="10.5" text-anchor="middle">该档唯一</text>
-        <text data-detail="fine" x="687.5" y="702" class="t-backend" font-size="7" text-anchor="middle">104.60 的 tail</text>
+          <text data-node-label="" data-detail-anchor="" x="735.5" y="672" class="t-primary" font-size="12" font-weight="600" text-anchor="middle">单D · 104.60</text>
+        <text data-detail="context" x="735.5" y="688" class="t-muted" font-size="10.5" text-anchor="middle">该档唯一</text>
+        <text data-detail="fine" x="735.5" y="702" class="t-backend" font-size="7" text-anchor="middle">104.60 的 tail</text>
         </g>
 
-        <g id="node-oe" data-node-id="oe" data-node-label="单E · 104.70" tabindex="0" role="button" aria-label="聚焦单E · 104.70，该档唯一, 订单链表侧（订单级）" aria-pressed="false" data-node-kind="backend" data-node-sublabel="该档唯一" data-node-tag="104.70 的 tail" data-node-context="订单链表侧（订单级）">
-          <title>单E · 104.70 · 该档唯一 · 订单链表侧（订单级） · 104.70 的 tail</title>
-          <rect x="620" y="778" width="135" height="72" rx="8" class="c-mask"/>
-          <rect x="620" y="778" width="135" height="72" rx="8" class="c-backend" data-animate="node" style="--step:6" stroke-width="1.5"/>
-          <g aria-hidden="true" data-semantic-sigil="backend" class="semantic-sigil s-backend" transform="translate(626 784) scale(0.6875)">
+        <g id="node-oe" data-node-id="oe" data-node-label="单E · 104.70" tabindex="0" role="button" aria-label="聚焦单E · 104.70，该档唯一, 卖盘订单链表（订单级）" aria-pressed="false" data-node-kind="backend" data-node-sublabel="该档唯一" data-node-tag="104.70 的 tail" data-node-context="卖盘订单链表（订单级）">
+          <title>单E · 104.70 · 该档唯一 · 卖盘订单链表（订单级） · 104.70 的 tail</title>
+          <rect x="668" y="778" width="135" height="72" rx="8" class="c-mask"/>
+          <rect x="668" y="778" width="135" height="72" rx="8" class="c-backend" data-animate="node" style="--step:6" stroke-width="1.5"/>
+          <g aria-hidden="true" data-semantic-sigil="backend" class="semantic-sigil s-backend" transform="translate(674 784) scale(0.6875)">
             <path d="M6 3 3 8l3 5M10 3l3 5-3 5"/>
           </g>
-          <text data-node-label="" data-detail-anchor="" x="687.5" y="812" class="t-primary" font-size="12" font-weight="600" text-anchor="middle">单E · 104.70</text>
-        <text data-detail="context" x="687.5" y="828" class="t-muted" font-size="10.5" text-anchor="middle">该档唯一</text>
-        <text data-detail="fine" x="687.5" y="842" class="t-backend" font-size="7" text-anchor="middle">104.70 的 tail</text>
+          <text data-node-label="" data-detail-anchor="" x="735.5" y="812" class="t-primary" font-size="12" font-weight="600" text-anchor="middle">单E · 104.70</text>
+        <text data-detail="context" x="735.5" y="828" class="t-muted" font-size="10.5" text-anchor="middle">该档唯一</text>
+        <text data-detail="fine" x="735.5" y="842" class="t-backend" font-size="7" text-anchor="middle">104.70 的 tail</text>
         </g>
 
         <!-- Connection labels -->
         <g data-detail="context" data-edge-from="art" data-edge-to="bucket50" data-edge-label="104.50" data-edge-key="0" data-edge-id="art-b50">
-          <rect x="221.6" y="296" width="38.8" height="14" rx="3" class="c-mask"/>
-          <text x="241" y="306" class="t-edge-default" font-size="10" font-weight="500" textLength="34.8" lengthAdjust="spacingAndGlyphs" text-anchor="middle">104.50</text>
+          <rect x="257.6" y="296" width="38.8" height="14" rx="3" class="c-mask"/>
+          <text x="277" y="306" class="t-edge-default" font-size="10" font-weight="500" textLength="34.8" lengthAdjust="spacingAndGlyphs" text-anchor="middle">104.50</text>
         </g>
         <g data-detail="context" data-edge-from="art" data-edge-to="bucket60" data-edge-label="104.60" data-edge-key="1" data-edge-id="art-b60">
-          <rect x="232.6" y="444" width="38.8" height="14" rx="3" class="c-mask"/>
-          <text x="252" y="454" class="t-edge-default" font-size="10" font-weight="500" textLength="34.8" lengthAdjust="spacingAndGlyphs" text-anchor="middle">104.60</text>
+          <rect x="268.6" y="444" width="38.8" height="14" rx="3" class="c-mask"/>
+          <text x="288" y="454" class="t-edge-default" font-size="10" font-weight="500" textLength="34.8" lengthAdjust="spacingAndGlyphs" text-anchor="middle">104.60</text>
         </g>
         <g data-detail="context" data-edge-from="art" data-edge-to="bucket70" data-edge-label="104.70" data-edge-key="2" data-edge-id="art-b70">
-          <rect x="260.6" y="623" width="38.8" height="14" rx="3" class="c-mask"/>
-          <text x="280" y="633" class="t-edge-default" font-size="10" font-weight="500" textLength="34.8" lengthAdjust="spacingAndGlyphs" text-anchor="middle">104.70</text>
+          <rect x="308.6" y="623" width="38.8" height="14" rx="3" class="c-mask"/>
+          <text x="328" y="633" class="t-edge-default" font-size="10" font-weight="500" textLength="34.8" lengthAdjust="spacingAndGlyphs" text-anchor="middle">104.70</text>
         </g>
         <g data-detail="context" data-edge-from="bucket50" data-edge-to="oc" data-edge-label="tail 指此" data-edge-key="3" data-edge-id="b50-oc">
-          <rect x="522.4" y="276" width="53.199999999999996" height="14" rx="3" class="c-mask"/>
-          <text x="549" y="286" class="t-edge-emphasis" font-size="9.4" font-weight="500" text-anchor="middle">tail 指此</text>
+          <rect x="570.4" y="276" width="53.199999999999996" height="14" rx="3" class="c-mask"/>
+          <text x="597" y="286" class="t-edge-emphasis" font-size="9.4" font-weight="500" text-anchor="middle">tail 指此</text>
         </g>
         <g data-detail="context" data-edge-from="bucket60" data-edge-to="od" data-edge-label="tail 指此" data-edge-key="4" data-edge-id="b60-od">
-          <rect x="508.9" y="444" width="53.199999999999996" height="14" rx="3" class="c-mask"/>
-          <text x="535.5" y="454" class="t-edge-emphasis" font-size="9.4" font-weight="500" text-anchor="middle">tail 指此</text>
+          <rect x="556.9" y="444" width="53.199999999999996" height="14" rx="3" class="c-mask"/>
+          <text x="583.5" y="454" class="t-edge-emphasis" font-size="9.4" font-weight="500" text-anchor="middle">tail 指此</text>
         </g>
         <g data-detail="context" data-edge-from="bucket70" data-edge-to="oe" data-edge-label="tail 指此" data-edge-key="5" data-edge-id="b70-oe">
-          <rect x="509.4" y="774" width="53.199999999999996" height="14" rx="3" class="c-mask"/>
-          <text x="536" y="784" class="t-edge-emphasis" font-size="9.4" font-weight="500" text-anchor="middle">tail 指此</text>
+          <rect x="557.4" y="774" width="53.199999999999996" height="14" rx="3" class="c-mask"/>
+          <text x="584" y="784" class="t-edge-emphasis" font-size="9.4" font-weight="500" text-anchor="middle">tail 指此</text>
         </g>
         <g data-detail="context" data-edge-from="head" data-edge-to="oa" data-edge-label="指链头" data-edge-key="6" data-edge-id="head-oa">
-          <rect x="642.7" y="177" width="38.8" height="14" rx="3" class="c-mask"/>
-          <text x="662.1" y="187" class="t-edge-emphasis" font-size="10" font-weight="500" text-anchor="middle">指链头</text>
+          <rect x="690.7" y="177" width="38.8" height="14" rx="3" class="c-mask"/>
+          <text x="710.1" y="187" class="t-edge-emphasis" font-size="10" font-weight="500" text-anchor="middle">指链头</text>
         </g>
         <g data-detail="context" data-edge-from="oa" data-edge-to="ob" data-edge-label="prev" data-edge-key="7" data-edge-id="oa-ob">
-          <rect x="651.5" y="317" width="30" height="14" rx="3" class="c-mask"/>
-          <text x="666.5" y="327" class="t-edge-emphasis" font-size="10" font-weight="500" text-anchor="middle">prev</text>
+          <rect x="699.5" y="317" width="30" height="14" rx="3" class="c-mask"/>
+          <text x="714.5" y="327" class="t-edge-emphasis" font-size="10" font-weight="500" text-anchor="middle">prev</text>
         </g>
         <g data-detail="context" data-edge-from="ob" data-edge-to="oc" data-edge-label="prev" data-edge-key="8" data-edge-id="ob-oc">
-          <rect x="651.5" y="457" width="30" height="14" rx="3" class="c-mask"/>
-          <text x="666.5" y="467" class="t-edge-emphasis" font-size="10" font-weight="500" text-anchor="middle">prev</text>
+          <rect x="699.5" y="457" width="30" height="14" rx="3" class="c-mask"/>
+          <text x="714.5" y="467" class="t-edge-emphasis" font-size="10" font-weight="500" text-anchor="middle">prev</text>
         </g>
         <g data-detail="context" data-edge-from="oc" data-edge-to="od" data-edge-label="prev 跨档" data-edge-key="9" data-edge-id="oc-od">
-          <rect x="628.3" y="597" width="53.199999999999996" height="14" rx="3" class="c-mask"/>
-          <text x="654.9" y="607" class="t-edge-emphasis" font-size="9.4" font-weight="500" text-anchor="middle">prev 跨档</text>
+          <rect x="676.3" y="597" width="53.199999999999996" height="14" rx="3" class="c-mask"/>
+          <text x="702.9" y="607" class="t-edge-emphasis" font-size="9.4" font-weight="500" text-anchor="middle">prev 跨档</text>
         </g>
         <g data-detail="context" data-edge-from="od" data-edge-to="oe" data-edge-label="prev 跨档" data-edge-key="10" data-edge-id="od-oe">
-          <rect x="628.3" y="737" width="53.199999999999996" height="14" rx="3" class="c-mask"/>
-          <text x="654.9" y="747" class="t-edge-emphasis" font-size="9.4" font-weight="500" text-anchor="middle">prev 跨档</text>
+          <rect x="676.3" y="737" width="53.199999999999996" height="14" rx="3" class="c-mask"/>
+          <text x="702.9" y="747" class="t-edge-emphasis" font-size="9.4" font-weight="500" text-anchor="middle">prev 跨档</text>
         </g>
 
         <!-- Boundary labels (foreground masks keep routes out of titles) -->
-        <g data-graph-role="structural-frame-label" data-composition-frame-id="0" data-composition-frame-kind="region" data-composition-frame-label="价格索引侧（价位级）">
-          <rect data-graph-role="structural-frame-label-mask" x="52" y="240" width="118" height="16" rx="3" class="c-mask"/>
-          <text data-boundary-label="" x="56" y="253" class="t-cloud" font-size="9" font-weight="600">价格索引侧（价位级）</text>
+        <g data-graph-role="structural-frame-label" data-composition-frame-id="0" data-composition-frame-kind="region" data-composition-frame-label="卖盘价格索引（价位级）">
+          <rect data-graph-role="structural-frame-label-mask" x="52" y="240" width="128.8" height="16" rx="3" class="c-mask"/>
+          <text data-boundary-label="" x="56" y="253" class="t-cloud" font-size="9" font-weight="600">卖盘价格索引（价位级）</text>
         </g>
 
-        <g data-graph-role="structural-frame-label" data-composition-frame-id="1" data-composition-frame-kind="region" data-composition-frame-label="订单链表侧（订单级）">
-          <rect data-graph-role="structural-frame-label-mask" x="594" y="58" width="118" height="16" rx="3" class="c-mask"/>
-          <text data-boundary-label="" x="598" y="71" class="t-cloud" font-size="9" font-weight="600">订单链表侧（订单级）</text>
+        <g data-graph-role="structural-frame-label" data-composition-frame-id="1" data-composition-frame-kind="region" data-composition-frame-label="卖盘订单链表（订单级）">
+          <rect data-graph-role="structural-frame-label-mask" x="642" y="58" width="128.8" height="16" rx="3" class="c-mask"/>
+          <text data-boundary-label="" x="646" y="71" class="t-cloud" font-size="9" font-weight="600">卖盘订单链表（订单级）</text>
         </g>
 
         <!-- Legend -->
@@ -6742,6 +6742,7 @@ OTHER DEALINGS IN THE FONT SOFTWARE.
           <li>Bucket 负责汇总，做到价位级效率</li>
           <li>撮合沿链逐张走，不需要处理档内嵌套队列</li>
           <li>跨档只是 prev 多走一步，没有额外跳转逻辑</li>
+          <li>买盘（bidPriceBuckets / bestBidOrder）结构完全对称，只是价格方向相反</li>
         </ul>
       </div>
 
